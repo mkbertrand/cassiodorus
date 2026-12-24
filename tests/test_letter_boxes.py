@@ -70,22 +70,26 @@ class LetterBoxesTest(unittest.TestCase):
         self.ink[60:62, 55:58] = True  # beside the letters: above one it would count as its accent
         self.assertEqual(find_letter_boxes(self.ink, word), boxes)
 
-    def test_only_lines_that_tell_nothing_and_page_numbers_are_measured(self):
+    def test_only_lines_that_tell_nothing_and_page_numbers_with_a_wrong_box_are_measured(self):
         short, short_boxes = self.print_word("Introitus")
         number, number_boxes = self.print_word("303", foot=160)
+        number.glyphs[1].box = Box(number_boxes[1].x, 160 - 2 * TALL_HEIGHT, LETTER_WIDTH, 2 * TALL_HEIGHT)
+        other_number, other_boxes = self.print_word("222", x=400, foot=160)
+        for glyph, box in zip(other_number.glyphs, other_boxes):
+            glyph.box = Box(box.x, box.y - 2, box.w, box.h + 2)
         long, _ = self.print_word("nosnosnos", x=400)
         for glyph_idx, glyph in enumerate(long.glyphs):  # boxes all alike would be parts of the word's
             glyph.box = Box(glyph.box.x, glyph.box.y, glyph.box.w + glyph_idx % 3, glyph.box.h)
-        kept = [glyph.box for glyph in long.glyphs]
+        kept = [glyph.box for word in (long, other_number) for glyph in word.glyphs]
         with tempfile.TemporaryDirectory() as folder:
             cv2.imwrite(str(Path(folder) / "bilevel.png"), np.where(self.ink, 0, 255).astype(np.uint8))
-            lines = [Line(f"l{i}", word.box, [word]) for i, word in enumerate((short, number, long))]
+            lines = [Line(f"l{i}", word.box, [word]) for i, word in enumerate((short, number, long, other_number))]
             page = Page(0, 900, 200, 300.0, PageImages("m.png", bilevel="bilevel.png"),
                         regions=[Region("r", RegionType.TEXT, Box(0, 0, 900, 200), lines)])
             self.assertEqual(fit_letter_boxes(Book("b", "", "", pages=[page]), Workspace(Path(folder))), 2)
         self.assertEqual([glyph.box for glyph in short.glyphs], short_boxes)
         self.assertEqual([glyph.box for glyph in number.glyphs], number_boxes)
-        self.assertEqual([glyph.box for glyph in long.glyphs], kept)
+        self.assertEqual([glyph.box for word in (long, other_number) for glyph in word.glyphs], kept)
 
 
 if __name__ == "__main__":

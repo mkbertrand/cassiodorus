@@ -22,11 +22,14 @@ from .type_sizes import MIN_TALL_TO_SMALL_RATIO, SMALL_LETTERS, TALL_LETTERS, me
 MIN_PIECE_HEIGHT_SHARE = 0.4  # height of a letter's piece of ink, as a share of the word's highest
 MIN_PIECE_PIXELS = 4  # of ink: less is noise
 MAX_SMALL_HEIGHT_RATIO = 1.25  # highest over lowest of a word's small letters: round ones stand out a little
+MAX_FIGURE_BOX_RATIO = 1.4  # height of a figure's box over that of its ink: a higher one took in ink of another line
 
 
 def fit_letter_boxes(book: Book, workspace: Workspace) -> int:
     """Give the letters of every line whose small letters are too few or uneven to be measured, and the figures of page
-    numbers, the boxes of their own ink, in place. Returns the number of words that got them."""
+    numbers where a box is much too high, the boxes of their own ink, in place. Returns the number of words that got
+    them. (Other figures keep the reader's boxes, which are 1 or 2 pixels higher than the ink, as are those that they
+    are compared with: seven of the Missale's page numbers came out smaller than the others.)"""
     fitted_count = 0
     for page in book.pages:
         words = [word for region in page.regions if region.type in TEXT_REGIONS and region.fallback_image is None
@@ -37,15 +40,20 @@ def fit_letter_boxes(book: Book, workspace: Workspace) -> int:
         if image is None:
             continue
         for word in words:
-            boxes = find_letter_boxes(image < 128, word)
-            for glyph, box in zip(_select_letters(word), boxes or ()):
+            letters, boxes = _select_letters(word), find_letter_boxes(image < 128, word)
+            if boxes is None or word.text.isdecimal() and all(
+                    glyph.box.h <= MAX_FIGURE_BOX_RATIO * box.h for glyph, box in zip(letters, boxes)):
+                continue
+            for glyph, box in zip(letters, boxes):
                 glyph.box = box
-            fitted_count += boxes is not None
+            fitted_count += 1
     return fitted_count
 
 
-def find_letter_boxes(ink: np.ndarray, word: Word) -> list[Box] | None:
-    """The box of each letter and figure of a word on a page's ink, or None where its pieces do not tell."""
+def find_letter_boxes(ink: np.ndarray, word: Word,
+                      min_height_share: float = MIN_PIECE_HEIGHT_SHARE) -> list[Box] | None:
+    """The box of each letter and figure of a word on a page's ink, or None where its pieces do not tell.
+    min_height_share: height of a letter's piece, as a share of the word's highest."""
     letters, left, top = _select_letters(word), max(word.box.x, 0), max(word.box.y, 0)
     crop = ink[top:word.box.bottom, left:word.box.right]
     if len(letters) < 2 or not crop.size:
@@ -53,7 +61,7 @@ def find_letter_boxes(ink: np.ndarray, word: Word) -> list[Box] | None:
     _, _, stats, _ = cv2.connectedComponentsWithStats(crop.astype(np.uint8), connectivity=8)
     pieces = [Box(*(int(v) for v in row[:4])) for row in stats[1:] if row[cv2.CC_STAT_AREA] >= MIN_PIECE_PIXELS]
     highest = max((piece.h for piece in pieces), default=0)
-    standing = [piece for piece in pieces if piece.h >= MIN_PIECE_HEIGHT_SHARE * highest]
+    standing = [piece for piece in pieces if piece.h >= min_height_share * highest]
     if len(standing) != len(letters):
         return None
     middle_row = float(np.median([piece.y + piece.h / 2 for piece in standing]))
@@ -61,7 +69,7 @@ def find_letter_boxes(ink: np.ndarray, word: Word) -> list[Box] | None:
         return None
     boxes = []
     for piece in sorted(standing, key=lambda piece: piece.x):
-        marks = [mark for mark in pieces if mark.h < MIN_PIECE_HEIGHT_SHARE * highest and mark.bottom <= piece.y
+        marks = [mark for mark in pieces if mark.h < min_height_share * highest and mark.bottom <= piece.y
                  and piece.x <= mark.x + mark.w / 2 <= piece.right]
         y = min([piece.y, *(mark.y for mark in marks)])
         boxes.append(Box(left + piece.x, top + y, piece.w, piece.bottom - y))

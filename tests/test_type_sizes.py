@@ -135,7 +135,8 @@ class SizesTest(unittest.TestCase):
         for glyph in (g for word in as_high_as_the_line.words for g in word.glyphs):
             glyph.box = Box(glyph.box.x, glyph.box.y, glyph.box.w, 35 + glyph.box.x % 2)
         text = "nos omnes amamus Dominum benedicimus Mihi tamen"
-        one = book([[self.block("a", 23.4, 200, text), self.block("b", 13.8, 90, text), self.block("d", 35.1, 80, text)],
+        one = book([[self.block("a", 23.4, 200, text), self.block("b", 13.8, 90, text),
+                     self.block("d", 35.1, 80, text)],
                     [[*self.block("c", 13.8, 9, text), shifted, as_high_as_the_line]]])
         sizes, of = set_sizes(one)
         self.assertEqual([round(s.height) for s in sizes], [23, 14, 35])
