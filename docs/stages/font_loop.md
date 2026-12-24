@@ -204,8 +204,9 @@ Once the fonts are built, the word check takes whole words:
    the place of another that Tesseract had read (`Word.find_first`), that one is tried too, whatever the confidence.
 3. **The scan decides.** The word's own ink is cut from the page: pieces that run in from the lines above and below,
    from the words beside it or from a rule are left out. Each reading is drawn in the font of the word's style at
-   20 pixels per x-height, and its columns are matched with the scan's, a little stretch allowed. The word
-   changes when another reading is nearer by 5% (10% from a confidence of 0.9), or by less the more often the book
+   20 pixels per x-height, and its columns are matched with the scan's, a little stretch allowed. Where the print is
+   more than 1.4 times as wide as the widest reading, its letters are spaced ("M I S S A R U M" in a heading), and the
+   readings are drawn spaced to that width. The word changes when another reading is nearer by 5% (10% from a confidence of 0.9), or by less the more often the book
    prints it, but never when it is farther. A reading that only takes an accent away must be nearer by 20%: that is the
    direction in which old spellings ("cêra") would be modernized. The new letters take the place of the old ones by
    their widths.

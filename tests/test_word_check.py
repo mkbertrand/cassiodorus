@@ -289,6 +289,26 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(float(own.sum()), 20 * 40 + 4 * 4)
         self.assertEqual(word_check._trim_columns(own).shape, (60, 40))
 
+    def measure_spaced_word(self, printed: str, readings: tuple[str, ...], gap: int) -> list[float]:
+        """How far each reading is from a word whose letters are printed so many pixels apart."""
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(word_check, "XHEIGHT_EM", XHEIGHT):
+            font = ImageFont.truetype(_font_file(folder), EM)
+            faces = word_check._WordFaces({"s0": f"{folder}/font.ttf"})
+            image, x = Image.new("L", (1400, 200), 235), 60.0
+            for letter in printed:
+                ImageDraw.Draw(image).text((x, 120), letter, font=font, fill=30, anchor="ls")
+                x += font.getlength(letter) + gap
+            box = Box(60, 70, round(x) - gap - 60, 52)
+            return word_check._measure_distances(np.asarray(image), word_check._DoubtfulWord(
+                "s0", readings, box, (40, round(x)), (0, 1400), 120.0, EM * XHEIGHT), faces)
+
+    def test_a_word_of_spaced_letters_is_compared(self):
+        """As the 1852 Missale has "M I S S A R U M": over twice as wide as the word is in its font."""
+        for gap in (0, 25, 60, 90):
+            wrong, right = self.measure_spaced_word("MISSARUM", ("MISARUM", "MISSARUM"), gap)
+            self.assertLess(right, 0.25, gap)
+            self.assertGreater(wrong, 1.5 * right, gap)
+
     def test_a_rare_word_that_is_printed_so_stays(self):
         text = ["et", "le", "roi", "et", "la", "reine", "et", "nous"] * 2
         printed = ["ct", *text[1:]]
