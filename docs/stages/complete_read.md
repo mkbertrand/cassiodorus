@@ -26,6 +26,10 @@ the line. So, after the decoration is out of the text:
 - it sees the whole page and may repeat a line of it over three specks of dirt ("Deus in ætérnum." at the foot of a page of
   the 1888 Breviary). A line whose words have less than a tenth of the usual room for their letters goes: three of 131,900
   lines, none of them print.
+- it goes by the middle of a line's box. A word that Tesseract misread may have a box that reaches into the next row, and
+  the second reader then read that row: of the Missale's lines with boxes over 2¼ times the usual height, one in eight
+  was turned down as another line and kept Tesseract's guess ("Beátus qui ASI super"). So such words do not count for
+  the height of the box it is given;
 - in Fraktur its "=" after a letter is the hyphen, which is printed as two strokes;
 - its letters are fitted to Tesseract's: the same letter keeps its box, letters read for others share theirs, and a
   letter Tesseract lost gets the free space beside its neighbours, or a share of theirs. Stage 6 cuts letters anew from

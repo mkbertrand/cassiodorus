@@ -17,7 +17,8 @@ from cassiodorus.shared.core.run_profiles import BackendKind
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.engines import fete_reader
 from cassiodorus.shared.engines.helper_process import JsonWorker
-from cassiodorus.shared.model import Book, Box, Glyph, Line, Page, PageImages, Region, RegionType, Table, Word
+from cassiodorus.shared.model import (Book, Box, Glyph, Line, Page, PageImages, Region, RegionType, Table, Word,
+                                       find_enclosing_box)
 from cassiodorus.stages.complete_read.unread_ink import LooseInk
 from cassiodorus.stages.complete_read.second_reading import (
     _drop_phantom_lines,
@@ -358,6 +359,25 @@ class ReadAgainTest(unittest.TestCase):
         self.assertIn("1 of 2 lines read otherwise and taken, 1 read as something else", flags[0].reason)
         self.assertEqual(page.regions[0].lines[0].text, "avail")
 
+
+    def test_a_word_that_reaches_into_the_next_row_does_not_make_the_line_tall(self):
+        """The second reader goes by the middle of a line's box."""
+        def ask(*heights: int) -> Box:
+            words = [replace(_word("quia", 60 * i), box=Box(60 * i, 130 - min(h, 30), 40, h))
+                     for i, h in enumerate(heights)]
+            line = Line("l0", find_enclosing_box([w.box for w in words]), words)
+            around = [Line(f"l{n}", Box(0, 100 + 40 * n, 200, 30), [_word("prima", 0)]) for n in range(1, 9)]
+            region = Region("r0", RegionType.TEXT, Box(0, 100, 400, 400), [line, *around], 0, script="Latn")
+            asked: list[Line] = []
+            reader = mock.Mock(read_lines=lambda page, lines, *rest: asked.extend(lines) or {})
+            page = Page(0, 500, 500, 300.0, PageImages("m.png"), regions=[region])
+            book, _ = read_again(Book("b", "", "", pages=[page]), reader, Workspace(Path("/nowhere")), 1)
+            self.assertEqual(book.pages[0].regions[0].lines[0].box, line.box)  # only the question changes
+            return asked[0].box
+
+        self.assertEqual(ask(30, 28, 80), Box(0, 100, 160, 30))
+        self.assertEqual(ask(30, 28, 36), Box(0, 100, 160, 36))  # a letter below the line is the row's
+        self.assertEqual(ask(80, 78, 30), Box(0, 100, 160, 80))  # a heading
 
     def test_a_line_read_out_of_specks_goes(self):
         def build_line(line_id: str, text: str, letter_width: float, turned: int = 0) -> Line:
