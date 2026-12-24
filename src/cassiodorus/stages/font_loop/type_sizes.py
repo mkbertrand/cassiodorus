@@ -35,6 +35,10 @@ EXTENDER_LETTERS = TALL_LETTERS | frozenset("gijpqtyſ")
 MIN_WORD_BOX_HEIGHT_SHARE = 0.85
 MIN_SHARED_OUT_LETTERS = 3  # letters of the same width and height that show a word's box shared out among them
 MIN_SMALL_LETTERS = 6  # small letters a line needs to be measured by them
+# where boxes stand by the wrong letters: tall letters and small ones a line needs for its size to be told by all their
+# heights in order, and the share of either kind that must agree on it
+MIN_SORTED_HEIGHTS_OF_A_KIND = 2
+MIN_MATCHED_HEIGHTS_SHARE = 0.6
 MAX_HEIGHT_DEVIATION_SHARE = 0.12  # share of their median by which the heights of a line's small letters may differ...
 HEIGHT_DEVIATION_FLOOR_PX = 1.5  # ...and pixels, for small print
 HEIGHT_BIN_LOG = 0.005  # of the logarithm of the height: how finely the letters are counted by it
@@ -164,7 +168,9 @@ def set_sizes(book: Book) -> tuple[list[TypeSize], dict[int, int]]:
     usual_size_by_page = {page: _find_commonest([size for (p, size), members in heights_by_page_size.items()
                                                  if p == page for _ in members])
                           for page in {page for page, _ in blocks}}
-    rises = _measure_rises([line for _, lines in blocks for line in lines], sizes, size_by_line)
+    all_lines = [line for _, lines in blocks for line in lines]
+    rises = _measure_rises(all_lines, sizes, size_by_line)
+    letter_heights = _measure_letter_heights(all_lines, sizes, size_by_line)
     page_number_heights = _measure_page_numbers(blocks, rises)
     unsized_heights = {id(line): height for _, lines in blocks for line in lines
                        if id(line) not in size_by_line and (height := measured[id(line)][0])
@@ -193,6 +199,8 @@ def set_sizes(book: Book) -> tuple[list[TypeSize], dict[int, int]]:
                                                              block_size, page_sizes), height or None
                 elif small_heights:
                     size = _find_nearest_size(small_heights, block_size, page_sizes)
+                elif height := _match_sorted_heights(line, letter_heights):
+                    size = _find_nearest_size([height] * MIN_LETTERS_FOR_LARGER_SIZE, block_size, page_sizes)
                 if size is None:
                     continue
                 if size >= len(sizes):
@@ -419,6 +427,37 @@ def _measure_rises(lines: list[Line], sizes: list[TypeSize], size_by_line: dict[
                         rises[letter].append(glyph.box.h / sizes[size_by_line[id(line)]].height)
     return {letter: statistics.median(found) for letter, found in rises.items()
             if len(found) >= MIN_PRINTS_FOR_USUAL_SIZE}
+
+
+def _measure_letter_heights(lines: list[Line], sizes: list[TypeSize], size_by_line: dict[int, int]) -> dict[str, float]:
+    """How high the box of each letter and figure is in x-heights, over all sizes."""
+    heights: dict[str, list[float]] = defaultdict(list)
+    for line in lines:
+        if id(line) in size_by_line:
+            for glyph in (g for word in line.words for g in word.glyphs):
+                if glyph.box.h > 0 and glyph.text.isalnum() and len(heights[glyph.text]) < MAX_SAMPLED_PRINTS:
+                    heights[glyph.text].append(glyph.box.h / sizes[size_by_line[id(line)]].height)
+    return {letter: statistics.median(found) for letter, found in heights.items()
+            if len(found) >= MIN_PRINTS_FOR_USUAL_SIZE}
+
+
+def _match_sorted_heights(line: Line, letter_heights: dict[str, float]) -> float:
+    """The x-height of a line whose boxes stand by the wrong letters; 0 when they do not tell.
+
+    In short lines the reader's boxes may be shifted along the word, and where its letters touch, their ink does not
+    part them either (letter_boxes.py). But the heights are those of the word's letters. So in order of height they go
+    with what its letters measure elsewhere, in the same order."""
+    glyphs = [g for word in line.words for g in word.glyphs if g.text in letter_heights and g.box.h > 0]
+    usual_heights = np.sort([letter_heights[g.text] for g in glyphs])
+    is_tall = usual_heights >= MIN_TALL_TO_SMALL_RATIO
+    if min(is_tall.sum(), (~is_tall).sum()) < MIN_SORTED_HEIGHTS_OF_A_KIND:
+        return 0.0
+    ratios = np.sort([g.box.h for g in glyphs]) / usual_heights
+    xheight = float(np.median(ratios))
+    is_matched = np.abs(ratios / xheight - 1) <= MAX_SIZE_DIFFERENCE_SHARE
+    # boxes as high as the line fit its tall letters and make its small ones large: both kinds have to agree
+    agrees = all(is_matched[kind].mean() >= MIN_MATCHED_HEIGHTS_SHARE for kind in (is_tall, ~is_tall))
+    return xheight if agrees else 0.0
 
 
 def _find_nearest_size(heights: list[float], block_size: int | None, sizes: list[TypeSize]) -> int | None:

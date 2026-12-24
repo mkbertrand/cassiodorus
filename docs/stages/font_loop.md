@@ -37,7 +37,11 @@ of figures or two capitals is measured by them, each figure against its own heig
 reader often gives a small letter the box of an accented or tall one beside it, or of the whole word; such boxes do not
 count, and a line of few or uneven letters is of the size that most of them are about as high as. (The Missale's
 "spícias." measured 36 pixels for 24, just the height of the Canon's type, and was set 1.5 times too large, as were some
-40 lines in 200 pages.) A height that a book has only a few lines of is no size of the book, but it is one on its page,
+40 lines in 200 pages.) In a short line the boxes are often
+shifted along the word, and tell nothing: "Introitus. Isaiæ 9." got the 14 pixels of the station line above it, and was
+set in that line's bold. The letters of such lines are measured on their own ink instead
+(`stages/font_loop/letter_boxes.py`), where a word has as many pieces of ink as letters; where it has not, the heights
+are compared in order, whichever letter has which. In the Missale that gives 130 of 75,031 lines another size. A height that a book has only a few lines of is no size of the book, but it is one on its page,
 if the letters are as wide as it asks for: the Missale has the words of consecration (59 pixels) and the Canon's rubrics
 (30) so. Page numbers are of one size, taken together. A letter that a style has fewer than 8 prints of borrows some
 from the nearest size (`TextStyle.kin`).

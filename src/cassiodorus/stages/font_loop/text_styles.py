@@ -29,6 +29,7 @@ from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, TextSt
 from .loop_control import LabelPolicy, LabelChanges
 from .average_shapes import _measure_line_xheights
 from .bold_words import find_bold_words
+from .letter_boxes import fit_letter_boxes
 from .type_sizes import set_capitals, set_sizes
 
 log = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ class SlantStyles:
     def assign(self, book: Book, fonts: list[Font], policy: LabelPolicy, workspace: Workspace) -> LabelChanges:
         if self.styles is not None:
             return LabelChanges(self.styles, 0, [])
+        log.info("font loop: %d words of short lines measured on their ink", fit_letter_boxes(book, workspace))
         sizes, size_by_line = set_sizes(book)
         fount_by_line = set_capitals(book, sizes, size_by_line)
         log.info("font loop: type of %s pixels, %d founts of capitals for headings",

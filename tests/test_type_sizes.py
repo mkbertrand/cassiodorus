@@ -124,6 +124,23 @@ class SizesTest(unittest.TestCase):
         sizes, of = set_sizes(one)
         self.assertEqual((of[id(smudged)], round(smudged.x_height)), (0, 23))
 
+    def test_heights_by_the_wrong_letters_tell_their_size_in_order(self):
+        """The Missale's "Introitus. Isai\u00e6 9." stood below a line of small print, and was set as small."""
+        shifted = line("shifted", "Mihi tamen", 23.4, 900, self.rng)
+        glyphs = [g for word in shifted.words for g in word.glyphs]
+        heights = [g.box.h for g in glyphs]
+        for glyph, height in zip(glyphs, heights[1:] + heights[:1]):
+            glyph.box = Box(glyph.box.x, glyph.box.y, glyph.box.w, height)
+        as_high_as_the_line = line("high", "Mihi tamen", 23.4, 950, self.rng)
+        for glyph in (g for word in as_high_as_the_line.words for g in word.glyphs):
+            glyph.box = Box(glyph.box.x, glyph.box.y, glyph.box.w, 35 + glyph.box.x % 2)
+        text = "nos omnes amamus Dominum benedicimus Mihi tamen"
+        one = book([[self.block("a", 23.4, 200, text), self.block("b", 13.8, 90, text), self.block("d", 35.1, 80, text)],
+                    [[*self.block("c", 13.8, 9, text), shifted, as_high_as_the_line]]])
+        sizes, of = set_sizes(one)
+        self.assertEqual([round(s.height) for s in sizes], [23, 14, 35])
+        self.assertEqual([of[id(ln)] for ln in (shifted, as_high_as_the_line)], [0, 1])
+
     def test_a_box_shared_out_among_its_letters_tells_nothing(self):
         shared = line("shared", "versum omnes", 23.4, 900, self.rng)
         for word in shared.words:
