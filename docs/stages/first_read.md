@@ -31,6 +31,13 @@ The estimate comes from the letters alone, so a Cyrillic word that a Latin-only 
 letters is not caught here; the font loop is meant to catch it, since it will match no Latin
 font well.
 
+**Loose boxes** are cut to their words (`loose_boxes.py`). All ink in a word's box counts as read. Where Tesseract's box
+for a heading reached over the vine below it, the vine was neither text nor an image, and was gone; where a box reached
+into the next row, the second reader was shown the wrong place. In a box over 1.25 line heights high, ink that empty
+rows part from the letters by 0.3 of their height or more is given up: the accent of a capital stands off by 0.1 to 0.2.
+That is 526 of the Missale's 380,000 words and 159 of the dev books' 206,000. Stage 4 finds the ornaments in what is
+given up, and stage 5 reads the rest or keeps it as an image.
+
 **Specks of dirt** that were read as text go before decoration is looked for (`read_dirt.py`): lines of one word that is
 less than 0.22 line heights high and 0.6 wide, and marks alone that are less than 0.12 both ways, smaller than a full
 stop. A speck of five pixels stood as a large "A" at the foot of a page. The smallest letters and figures that stand

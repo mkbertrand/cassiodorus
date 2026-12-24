@@ -121,6 +121,11 @@ letter of a word whose box was cut short ("entralprovinzen"), figures in a table
 two others, a paragraph of a newspaper's advertisements. On 40 pages of the Missale of 1852 it was also the large
 ornamented initials, corner flowers and tailpieces that decoration had missed.
 
+First, ornaments that were read as a letter or two give up their ink (`misread_ornaments.py`): a word whose characters
+are each three times as wide as they are high, and that neither reader was surer of than 0.65. "OE", 580 pixels by 85,
+was a cross between scrolls at the head of a page. The second reader comes before this, since a table's "15.0" read as
+"0" looks the same after the first.
+
 After the pages are read and their decoration is known, `shared/model/ink_claims.py` therefore gives every connected piece
 of ink to a word whose box covers half of it, to an image, or to the specks (under 0.03 square line heights and shorter
 than a line). A piece too tall for a letter that words cover in part is two letters of neighbouring rows that touch, and
