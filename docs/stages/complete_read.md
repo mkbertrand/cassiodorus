@@ -26,6 +26,10 @@ the line. So, after the decoration is out of the text:
 - it sees the whole page and may repeat a line of it over three specks of dirt ("Deus in ætérnum." at the foot of a page of
   the 1888 Breviary). A line whose words have less than a tenth of the usual room for their letters goes: three of 131,900
   lines, none of them print.
+- it goes by the middle of a line's box. A word that Tesseract misread may have a box that reaches into the next row, and
+  the second reader then read that row: of the Missale's lines with boxes over 2¼ times the usual height, one in eight
+  was turned down as another line and kept Tesseract's guess ("Beátus qui ASI super"). So such words do not count for
+  the height of the box it is given;
 - in Fraktur its "=" after a letter is the hyphen, which is printed as two strokes;
 - its letters are fitted to Tesseract's: the same letter keeps its box, letters read for others share theirs, and a
   letter Tesseract lost gets the free space beside its neighbours, or a share of theirs. Stage 6 cuts letters anew from
@@ -117,6 +121,11 @@ letter of a word whose box was cut short ("entralprovinzen"), figures in a table
 two others, a paragraph of a newspaper's advertisements. On 40 pages of the Missale of 1852 it was also the large
 ornamented initials, corner flowers and tailpieces that decoration had missed.
 
+First, ornaments that were read as a letter or two give up their ink (`misread_ornaments.py`): a word whose characters
+are each three times as wide as they are high, and that neither reader was surer of than 0.65. "OE", 580 pixels by 85,
+was a cross between scrolls at the head of a page. The second reader comes before this, since a table's "15.0" read as
+"0" looks the same after the first.
+
 After the pages are read and their decoration is known, `shared/model/ink_claims.py` therefore gives every connected piece
 of ink to a word whose box covers half of it, to an image, or to the specks (under 0.03 square line heights and shorter
 than a line). A piece too tall for a letter that words cover in part is two letters of neighbouring rows that touch, and
@@ -140,9 +149,13 @@ they say:
 5. Ink over a twentieth of the page or more is a picture wherever it stands. Without a word on it, it becomes a figure
    region cut from the scan; on a leaf without any words, a plate or the cover, that is the whole page, so that the thin
    frame around an engraving and the engraver's name are shown too. Pictures are otherwise only looked for on pages
-   with five lines of text. Around words it is a
-   frame that runs off the scan, and its ink is kept. The largest piece of real dirt on 784 pages covers 2.1% of its
-   page, the smallest such picture 31%.
+   with five lines of text. Around words it is a frame that runs off the scan, and its ink is kept. But a picture may
+   have words on it too: the engraver's name, or letters the reader saw in a robe. When ink reaches over 40% of the
+   area and the page's words take under 3% of the page, the whole page is the picture, words and all. An area filled
+   like that with no word on it is a picture between the text's sides too, where other ink falls under step 4 and
+   would lose its gray tones. The one such
+   engraving in the 1852 Missale has 74% and 0.9%; 421 pages with a frame or scattered print, 8% at most and 8.6% at
+   least. The largest piece of real dirt on 784 pages covers 2.1% of its page, the smallest such picture 31%.
 6. The rest is no print: shadows of the gutter, the scan's edge, stains paler than half of the text's darkness, a
    scanner's watermark. `PageImages.dirt` names a mask of it, so that nothing is dropped without a trace.
 

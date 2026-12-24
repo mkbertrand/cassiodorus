@@ -3,7 +3,8 @@
 Words labelled with a script their recognizer does not read are read again by one that does. The font loop revisits
 every one of these decisions. Blocks read with little confidence stay text only when their words are known
 (doubtful_blocks.py); what was read of the others is kept beside the book (DOUBTFUL_BLOCKS), since it shows where a
-table is and helps the second reader. Last, specks that were read as letters go (read_dirt.py).
+table is and helps the second reader. Last, words give up ink that is not theirs (loose_boxes.py), and specks that were
+read as letters go (read_dirt.py).
 """
 
 from __future__ import annotations
@@ -20,12 +21,13 @@ from .script_boundaries import label_from_text, find_misread_words, reread_words
 from .doubtful_blocks import (LOW_CONFIDENCE_REASON, MIN_DOUBTFUL_CONFIDENCE, settle_doubtful_blocks,
                               write_doubtful_blocks)
 from .reader_routing import Router
+from .loose_boxes import fit_word_boxes
 from .read_dirt import drop_read_dirt
 
 IMAGE_FALLBACK_FLAG = "image fallback"  # how the flag of a region that was not read begins
 
 
-@stage(3, "first_read", "10", slots=("recognizers",), reads=("tesseract", "first_read", "kraken"))
+@stage(3, "first_read", "11", slots=("recognizers",), reads=("tesseract", "first_read", "kraken"))
 def read_text(book: Book, environment: RunEnvironment) -> Book:
     router = build_router(book, environment)
     page_results = map_pages(environment.workers, "first_read", book.pages,
@@ -36,6 +38,7 @@ def read_text(book: Book, environment: RunEnvironment) -> Book:
     doubtful = {i: region for _, _, unsure in page_results for i, region in unsure.items()}
     book, doubtful, flags = _settle_doubtful_blocks(book, doubtful, flags)
     write_doubtful_blocks(environment.workspace, doubtful)
+    book = fit_word_boxes(book, environment.workspace, environment.workers)
     return add_flags(drop_read_dirt(book, environment.workspace), *flags)
 
 

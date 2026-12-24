@@ -2,7 +2,8 @@
 
 A second reader reads the lines again (second_reading.py). A page that is mostly unread even so, such as a handwritten
 leaf, is one image (unread_pages.py). Print that neither a word nor an image holds is read, or kept as an image
-(unclaimed_print.py; off with `--set complete_read.leftovers=0`). Crosses are told from plus signs (daggers.py) and a
+(unclaimed_print.py; off with `--set complete_read.leftovers=0`), and with it ornaments that were read as letters
+(misread_ornaments.py). Crosses are told from plus signs (daggers.py) and a
 lone "g" from an "8" (letter_columns.py). Last, once every word beside a drop cap is read, the drop caps of stage 4 get
 their letters (initial_letters.py).
 """
@@ -25,12 +26,13 @@ from .double_reads import drop_double_reads
 from .initial_letters import assign_cap_letters
 from .isolated_unread import is_unread
 from .letter_columns import read_letter_columns
+from .misread_ornaments import drop_misread_ornaments
 from .second_reading import read_again
 from .unclaimed_print import claim_leftovers, flag_leftovers
 from .unread_pages import keep_unread_pages_whole
 
 
-@stage(5, "complete_read", "1", slots=("recognizers", "second_reader"),
+@stage(5, "complete_read", "2", slots=("recognizers", "second_reader"),
        reads=("tesseract", "first_read", "complete_read", "kraken", "fete"), sidecars=(DOUBTFUL_BLOCKS, DROP_CAPS))
 def complete_text(book: Book, environment: RunEnvironment) -> Book:
     book = _read_book_again(book, environment)
@@ -38,7 +40,8 @@ def complete_text(book: Book, environment: RunEnvironment) -> Book:
     book, unread_page_flags = keep_unread_pages_whole(book)
     book = add_flags(book, *double_read_flags, *unread_page_flags)
     if environment.tools.settings.get("complete_read.leftovers", "1") == "1":
-        book, leftover_flags = _claim_book_leftovers(book, build_router(book, environment), environment)
+        book, leftover_flags = _claim_book_leftovers(drop_misread_ornaments(book), build_router(book, environment),
+                                                     environment)
         book = add_flags(book, *leftover_flags)
     book = read_letter_columns(read_daggers(book, environment.workspace, environment.workers))
     found_caps, dropped_word_count = read_drop_caps(environment.workspace)

@@ -81,6 +81,9 @@ MAX_EMPTY_WORD_EDGE_LETTER_WIDTHS = 2.0  # width, in the word's letters, that it
 # sees the page and repeats another line of it), told by so many letters and more, and by lines of so many
 MIN_LETTER_ROOM_SHARE, MIN_LETTERS_IN_PHANTOM_LINE, MIN_LETTERS_FOR_USUAL_ROOM = 0.1, 3, 8
 MIN_FREE_SPACE_LINE_HEIGHTS = 0.25  # line heights of free space that a letter needs to stand in it
+# height of a word, in line heights or in heights of its line's usual word if that is more, over which its box reaches
+# into another row
+MAX_WORD_HEIGHT_IN_ROW = 1.25
 
 
 class PageReader(Protocol):
@@ -282,7 +285,8 @@ def _read_page(page: Page, reader, languages: list[str], workspace: Workspace, t
     asked_lines = [ln for asked in unread_lines.values() for ln in asked]
     if not lines and not asked_lines:
         return page, 0, 0, 0
-    raw_readings = reader.read_lines(page, lines + asked_lines, languages, workspace, threads)
+    rows = [_fit_box_to_row(line, line_height) for line in lines]
+    raw_readings = reader.read_lines(page, rows + asked_lines, languages, workspace, threads)
 
     fraktur_ids = {ln.id for r in regions if r.script == "Latf" for ln in r.lines}
     raw_readings = {i: ((DOUBLE_HYPHEN_PATTERN.sub("-", text)
@@ -347,6 +351,21 @@ def _read_page(page: Page, reader, languages: list[str], workspace: Workspace, t
         for region in filter(is_decoration, page.regions):
             loose.clear_letters_from(region, workspace.root)
     return replace(page, regions=new_regions), len(lines), changed_count, other_count
+
+
+def _fit_box_to_row(line: Line, line_height: float) -> Line:
+    """The line as the second reader is shown it: its box is as high as its words, but for those whose boxes reach into
+    the next row. That reader goes by the middle of the box, and would read the row below."""
+    heights = [w.box.h for w in line.words for c in w.text if c.isalnum()]
+    if not heights:
+        return line
+    max_height = MAX_WORD_HEIGHT_IN_ROW * max(line_height, float(np.median(heights)))
+    boxes = [w.box for w in line.words if w.box.h <= max_height]
+    if len(boxes) == len(line.words) or not any(c.isalnum() for w in line.words if w.box.h <= max_height
+                                                for c in w.text):
+        return line
+    top, bottom = min(b.y for b in boxes), max(b.bottom for b in boxes)
+    return replace(line, box=Box(line.box.x, top, line.box.w, bottom - top))
 
 
 def _drop_phantom_lines(new_regions: list[Region], old_regions: list[Region]) -> list[Region]:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -142,6 +143,13 @@ class FirstReaderTest(unittest.TestCase):
             self.assertFalse(self.prefers(first, second, 0.02), first)
         self.assertFalse(self.prefers("venc", "venç", 0.2))  # the first reader loses accents more often still
 
+    def test_a_ligature_that_the_ink_shows(self):
+        for first, second in (("Æc", "Ac"), ("Æc", "Ec"), ("MISSÆ.", "MISSAE."), ("cœlum", "coelum"), ("mæn", "man")):
+            self.assertTrue(self.prefers(first, second, 0.2), first)
+            self.assertFalse(self.prefers(first, second, 0.02), first)
+            self.assertFalse(self.prefers(second, first, 0.5), second)  # one the second reader saw is there
+        self.assertFalse(self.prefers("cœlum", "cælum", 0.5))  # both are ligatures: spellings of the word
+
     def test_other_letters_need_the_word_lists(self):
         listed = {"cloaks", "the", "tie"}
         self.assertTrue(self.prefers("cloaks,", "eloaks,", -0.05, listed))
@@ -156,6 +164,8 @@ class FirstReaderTest(unittest.TestCase):
         self.assertTrue(can_replace_second(Reading("cloaks", 0.9), word))
         for text, confidence in (("cloaks", 0.5), ("clo aks", 0.9), ("oaks", 0.9)):
             self.assertFalse(can_replace_second(Reading(text, confidence), word), text)
+        self.assertTrue(can_replace_second(Reading("elœks", 0.1), replace(
+            word, text="eloeks", glyphs=[replace(g, text=c) for g, c in zip(glyphs, "eloeks")])))
 
 
 class SetWordTest(unittest.TestCase):
@@ -195,7 +205,7 @@ class SetWordTest(unittest.TestCase):
 
 class CheckTest(unittest.TestCase):
     def run_check(self, printed: list[str], read: list[str], confidence: float = 0.7, pages: int = 1, workers: int = 1,
-                  first: dict[int, str] | None = None):
+                  first: dict[int, str] | None = None, first_confidence: float = 0.9):
         """A page printed with some words and read as others, some of them otherwise by the first reader; returns the
         text after the check, and the checker."""
         with tempfile.TemporaryDirectory() as folder:
@@ -211,7 +221,7 @@ class CheckTest(unittest.TestCase):
                         draw.text((x, baseline), p, font=font, fill=30, anchor="ls")
                         found.append(_word(r, x, baseline, font, confidence if p != r else 0.99))
                         if (n_word := k + len(found) - 1) in (first or {}):
-                            found[-1].first = Reading(first[n_word], 0.9)
+                            found[-1].first = Reading(first[n_word], first_confidence)
                         x += font.getlength(p) + 25
                     lines.append(Line(f"l{k}", find_enclosing_box([w.box for w in found]), found))
                 noise = np.random.default_rng(n).normal(0, 6, (image.height, image.width))
@@ -248,6 +258,25 @@ class CheckTest(unittest.TestCase):
         after, checker = self.run_check(text, read, 0.99, first={2: "1852", 5: "re1ne", 7: "18A9"})
         self.assertEqual(after, text)
         self.assertEqual(checker.changes, [(0, "I8S2", "1852")])
+
+    def test_a_ligature_the_second_reader_parted_returns(self):
+        """The tests' font has no ligatures: a W stands in for one, whose parts are V and V."""
+        text = ["Wc", "le", "prwda", "Vt", "la", "reine", "et", "Vc"]
+        read = ["Vc", "le", "prvvda", *text[3:]]
+        first = {0: "Wc", 2: "prwda", 3: "Wt", 7: "Wc"}  # the last two are printed as the second reader has them
+        with mock.patch.object(word_check, "PARTS_BY_LIGATURE", {"W": ("V", "VV"), "w": ("v", "vv")}):
+            after, checker = self.run_check(text, read, 0.99, first=first, first_confidence=0.1)
+        self.assertEqual(after, text)
+        self.assertEqual(checker.changes, [(0, "Vc", "Wc"), (0, "prvvda", "prwda")])
+
+    def test_a_ligature_the_fonts_lack_stands_in_a_word(self):
+        """The second reader never wrote it, so no font was given one. Alone it may be a sign: a Greek alpha."""
+        def has(faces, style, text):
+            return not set(text) & set("Æœ")
+        with mock.patch.object(word_check._WordFaces, "has", has):
+            after, _ = self.run_check(["la"] * 4, ["coepit", "a", "Ec", "la"], 0.99,
+                                      first={0: "cœpit", 1: "æ", 2: "Æc", 3: "lœ"}, first_confidence=0.1)
+        self.assertEqual(after, ["cœpit", "a", "Ec", "la"])
 
     def test_ink_of_other_lines_and_words_is_left_out(self):
         ink = np.zeros((60, 100), np.float32)

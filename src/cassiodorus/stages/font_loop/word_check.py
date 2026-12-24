@@ -17,7 +17,10 @@ Where the two readers (stages 3 and 5) disagree, the second one's word stands (W
 right seven times in eight. But it drops accents ("venc" for "venç"), takes a digit for a letter, and now and then
 makes a word that is none ("eloaks" for "cloaks"). So the first reader's word is held against the scan too, and takes
 its place when it tells one of these apart (is_first_reading_printed). On 28 training books that mended 48 of 1,090
-such words and broke 6.
+such words and broke 6. The second reader also writes "Ac", "Ec" or "AEc" for "Æc", and "ae" for "æ" (105 times in the
+1852 Missale, and each time the scan was nearer to the ligature, by 0.11 at least). That is asked about however unsure
+the first reader was; and where the fonts have no such letter, since the second reader never wrote it, the ligature
+stands.
 
 Drawing is done by Pillow (FreeType), a page at a time; pages are shared among processes in large books.
 """
@@ -60,9 +63,13 @@ LEAD_DISCOUNT_PER_LOG_RATIO = 0.02
 MIN_ACCENT_LOSS_LEAD_SHARE = 0.2
 # confidence that the first reader's word needs to be asked about where the second's differs
 MIN_FIRST_READER_CONFIDENCE = 0.7
-MIN_FIRST_READER_LEAD_SHARE = 0.08  # share by which it must come nearer when only accents or digits differ
+# share by which it must come nearer when only accents, digits or a ligature differ
+MIN_FIRST_READER_LEAD_SHARE = 0.08
 # share by which a reading that the word lists know may be farther than one that they do not
 MAX_KNOWN_WORD_LAG_SHARE = 0.1
+# what the second reader writes for a ligature
+PARTS_BY_LIGATURE = {"Æ": ("A", "E", "AE", "Ae"), "æ": ("a", "e", "ae"),
+                     "Œ": ("O", "E", "OE", "Oe"), "œ": ("o", "e", "oe")}
 HAIRLINE_PAIRS = frozenset({("c", "e"), ("e", "c")})  # letters that one hairline tells apart, which a scan can lose
 # times as often that the book prints a word than one a hairline away, if the lists have neither
 MIN_HAIRLINE_PRINT_COUNT_RATIO = 5.0
@@ -174,9 +181,16 @@ class FontWordChecker:
                                      _find_search_span(line, word_idx, x_height), (line.box.x, line.box.right),
                                      baseline, x_height)
 
-            if word.first and can_replace_second(word.first, word) and faces.has(style, word.first.text):
-                doubts_by_page.setdefault(page.index, (page, []))[1].append((word, build_doubtful_word(word.first.text),
-                                                                             None))
+            if word.first and can_replace_second(word.first, word):
+                if faces.has(style, word.first.text):
+                    doubts_by_page.setdefault(page.index, (page, []))[1].append(
+                        (word, build_doubtful_word(word.first.text), None))
+                elif (_is_ligature_variant(word.first.text, word.text)
+                      and sum(map(str.isalpha, word.first.text)) >= MIN_LISTED_WORD_LETTERS):
+                    old_text = word.text
+                    if set_word(word, word.first.text, functools.partial(faces.advance, style), x_height / XHEIGHT_EM):
+                        self.changes.append((page.index, old_text, word.text))
+                    continue
             if not is_whole or not unicodedata.is_normalized("NFC", word.text):
                 continue
             if script not in readings_by_script:
@@ -283,9 +297,11 @@ def choose_reading(confidence: float, readings: tuple[str, ...], distances: list
 
 
 def can_replace_second(first: Reading, word: Word) -> bool:
-    """Whether the first reader's word could stand in the place of the second's: a whole one it was sure of."""
+    """Whether the first reader's word could stand in the place of the second's: a whole one it was sure of, or one with
+    a ligature that the second reader may have parted."""
     first_length, second_length = (sum(map(str.isalnum, t)) for t in (first.text, word.text))
-    return (first.confidence >= MIN_FIRST_READER_CONFIDENCE and abs(first_length - second_length) <= 1
+    is_sure = first.confidence >= MIN_FIRST_READER_CONFIDENCE or _is_ligature_variant(first.text, word.text)
+    return (is_sure and abs(first_length - second_length) <= 1
             and " " not in first.text and _is_spelled_by_glyphs(word))
 
 
@@ -295,7 +311,8 @@ def is_first_reading_printed(first: str, second: str, distances: list[float], is
     if not all(map(math.isfinite, distances)) or distances[0] <= 0:
         return False
     lead = (distances[0] - distances[1]) / distances[0]
-    if _is_accent_variant(first, second) or _is_digit_variant(first, second):
+    if (_is_accent_variant(first, second) or _is_digit_variant(first, second)
+            or _is_ligature_variant(first, second)):
         if lead > MIN_FIRST_READER_LEAD_SHARE:
             return True
     (first_word, *more_first), (second_word,
@@ -485,6 +502,12 @@ def _is_accent_variant(first: str, second: str) -> bool:
     (plain, accent_count), (other_plain, other_accent_count) = (_split_accents(t.translate(STROKE_LETTER_TRANSLATION))
                                                                 for t in (first, second))
     return first != second and plain == other_plain and accent_count >= other_accent_count
+
+
+def _is_ligature_variant(first: str, second: str) -> bool:
+    """Whether two readings differ in one ligature alone, of which the second has a part, or both parts."""
+    start, end, second_end = _find_changed_span(first, second)
+    return second[start:second_end] in PARTS_BY_LIGATURE.get(first[start:end], ())
 
 
 def _is_digit_variant(first: str, second: str) -> bool:

@@ -11,7 +11,8 @@ decoration is found, every piece of ink larger than a speck is accounted for (sh
 - a word that says as much as is printed there was read right and only its box was short: the box grows;
 - other print between the text's sides, or beside decoration, is kept as an image of its ink, as it is printed;
 - ink over a large part of the page is a picture: a plate on a leaf without text, or a frame whose
-  side runs off the scan. A shadow or a stain never is as large;
+  side runs off the scan. A shadow or a stain never is as large. What little is read on a plate, the engraver's name
+  and letters guessed among its lines, stays in the picture;
 - what stands outside the text's sides and cannot be read, touches the scan's edge or is paler than print is a
   shadow, dust or a stain. It is left out and marked in the page's `dirt` image, so that the check at the end
   (emit/ink_check.py) knows that it was seen.
@@ -85,6 +86,13 @@ MIN_PLATE_AREA_SHARE = 0.05
 # share of the page's width that it is wide and high at least: shadows at an edge are narrower
 MIN_PLATE_SIDE_SHARE = 0.05
 MAX_PLATE_INK_GAP_SHARE = 1 / 60  # share of the page's width across which its ink belongs together
+# a plate that has words on it, told from a frame around the text: share of its box that ink reaches (an engraving:
+# 0.74; frames and scattered print on 421 pages: 0.08 at most) and share of the page that its words take (0.009; 0.086
+# at least)
+MIN_PLATE_FILLED_SHARE = 0.4
+MAX_WORDS_AREA_SHARE_ON_PLATE = 0.03
+FILL_CELLS_PER_PAGE_WIDTH = 60  # cells in which it is measured
+MIN_CELL_INK_SHARE = 0.05  # share of a cell that is ink, for ink to reach it
 STROKE_LIKE_CHARACTERS = frozenset("1lIi")  # one of these alone is as likely a piece of a rule or a shadow
 
 CropReader = Callable[[np.ndarray, Box, str], list[Line]]  # an image of part of the page, where it is, a name
@@ -147,11 +155,16 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
         outcome.boxes += len(held_pieces)
     kept = free & (dark & between_sides | _find_pieces_beside_decoration(pieces, line_height))
     words = list_text_words(page)
+    for box, picture_pieces in _find_plates(pieces, free):  # one that stands between the text's sides is one too
+        if _is_picture(pieces, picture_pieces, box, words):
+            kept &= ~picture_pieces
     for plate_idx, (box, plate_pieces) in enumerate(_find_plates(pieces, free & ~kept)):
-        if any(_is_overlapping(w.box, box) for w in words):  # a frame around the text: only its ink is shown
-            kept |= plate_pieces
+        has_words_on_it = any(_is_overlapping(w.box, box) for w in words)
+        if has_words_on_it and not _is_picture(pieces, plate_pieces, box, words):
+            kept |= plate_pieces  # a frame around the text: only its ink is shown
             continue
-        if not words:  # a leaf of its own: whole, with the thin frame and the engraver's name, which are often paler
+        is_whole_page = has_words_on_it or not words
+        if is_whole_page:  # a leaf of its own: with the thin frame and the engraver's name, which are often paler
             box = Box(0, 0, page.width, page.height)
         outcome.plates += 1
         plate = Region(f"p{page.index:04d}-plate{plate_idx}", RegionType.FIGURE, box,
@@ -160,7 +173,7 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
         x, y, w, h = pieces.stats[:, :4].T
         free &= ~plate_pieces & ~((x >= box.x) & (y >= box.y) & (x + w <= box.right) & (y + h <= box.bottom))
         kept &= free
-        if not words:
+        if is_whole_page:
             break
     if kept.any():
         kept_image = build_ink_region(page, _mask_kept_ink(pieces, kept, page, line_height), workspace, "leftover",
@@ -555,6 +568,20 @@ def _find_pieces_beside_decoration(pieces: InkPieces, line_height: float) -> np.
                                  np.ones((kernel_size, kernel_size), np.uint8)) > 0
     return ((np.bincount(pieces.labels[near_decoration], minlength=len(x)) > 0)
             & (x > 0) & (y > 0) & (x + w < width) & (y + h < height))
+
+
+def _is_picture(pieces: InkPieces, plate_pieces: np.ndarray, box: Box, words: list[Word]) -> bool:
+    """Whether a large area of ink is a picture, not a frame or marks around text: ink fills it, and no word stands in
+    it, or the page has next to no text."""
+    height, width = pieces.labels.shape
+    if (any(_is_overlapping(w.box, box) for w in words)
+            and sum(w.box.w * w.box.h for w in words) > MAX_WORDS_AREA_SHARE_ON_PLATE * height * width):
+        return False
+    ink = plate_pieces[pieces.labels[box.y:box.bottom, box.x:box.right]].astype(np.float32)
+    cell_px = max(width / FILL_CELLS_PER_PAGE_WIDTH, 1)
+    cells = cv2.resize(ink, (max(round(box.w / cell_px), 1), max(round(box.h / cell_px), 1)),
+                       interpolation=cv2.INTER_AREA)
+    return float((cells >= MIN_CELL_INK_SHARE).mean()) >= MIN_PLATE_FILLED_SHARE
 
 
 def _find_plates(pieces: InkPieces, free: np.ndarray) -> list[tuple[Box, np.ndarray]]:
