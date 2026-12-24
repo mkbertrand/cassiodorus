@@ -55,6 +55,8 @@ LINE_MARGIN_X_HEIGHTS = 0.05  # x-heights beyond its line's box a print's ink is
 MIN_PRINTS_FOR_PROCESSES = 100_000  # prints from which worker processes, slow to start, beat threads
 MIN_PRINTS_FOR_KNOWN_SHAPE = 8  # prints that agree, for a letter's shape to be sure enough to know a misread print by
 MAX_PRINTS_FOR_MISREAD_CHECK = 60  # prints a letter has at most for them to be looked at that way
+MIN_KNOWN_TALL_LETTERS = 3  # letters with sure shapes, capitals or with ascenders, that tell how high a font's letters are
+MAX_TALL_LETTER_RATIO = 1.25  # height of a capital, figure or letter with an ascender to the usual one of those, at most
 # correlation another letter's shape may fit a print worse by, and still be what it shows
 OTHER_LETTER_SCORE_TOLERANCE = 0.01
 SHARPENED_MARGIN_PX = 50  # canvas pixels beside a letter's cut that are sharpened with it: as far as it may reach over
@@ -468,6 +470,8 @@ def _find_all_agreements(prints: dict[str, list[_Print]], crops: dict[str, np.nd
     floor = (float(np.percentile([bar for *_, bar in known_letters.values()], 20))
              if known_letters else MIN_MAX_SCORE_BAR[0])
     has_descending_h = "h" in known_letters and _measure_top_and_foot(*known_letters["h"][:2])[1] < -0.15
+    tall_tops = [_measure_top_and_foot(*known[:2])[0] for label, known in known_letters.items() if _is_tall(label)]
+    max_top = MAX_TALL_LETTER_RATIO * float(np.median(tall_tops)) if len(tall_tops) >= MIN_KNOWN_TALL_LETTERS else np.inf
     for label, label_prints in prints.items():
         if label in known_letters or len(label) > 1 and label in agreements:
             continue
@@ -480,7 +484,7 @@ def _find_all_agreements(prints: dict[str, list[_Print]], crops: dict[str, np.nd
         is_strange = np.array([_has_wrong_height(label,
                                                  *_measure_top_and_foot(crop,
                                                                         find_compared_columns(span, crop.shape[1])),
-                                                 has_descending_h)
+                                                 has_descending_h, max_top)
                                or is_like_other_letter(crop, span, other_letters, least - OTHER_LETTER_SCORE_TOLERANCE)
                                for crop, span, least in zip(crops[label], _find_cut_columns(label_prints), own_scores)])
         if is_strange.any() and not is_strange.all():
@@ -517,10 +521,12 @@ def _select_typical_cuts(prints: list[_Print]) -> list[_Print]:
     return typical if len(typical) >= 3 else list(prints)
 
 
-def _has_wrong_height(label: str, top: float, foot: float, has_descending_h: bool) -> bool:
+def _has_wrong_height(label: str, top: float, foot: float, has_descending_h: bool, max_top: float) -> bool:
     """Whether ink from `foot` to `top` (x-heights above the baseline) cannot be this letter: a capital as low as an x,
-    an h without its ascender, a mark that floats above the line. `has_descending_h`: the type is one whose h reaches
-    below it."""
+    an h without its ascender, a mark that floats above the line, a letter of larger type. `has_descending_h`: the type
+    is one whose h reaches below it. `max_top`: how high its capitals, figures and ascenders reach at most."""
+    if (_is_tall(label) or label.isdecimal()) and top > max_top:
+        return True
     if label.isupper():
         return top < 1.15 or foot > 0.2 or (foot < -0.2 and not has_descending_h and label not in "JQ")
     if label in ASCENDER_LETTERS:
@@ -528,6 +534,11 @@ def _has_wrong_height(label: str, top: float, foot: float, has_descending_h: boo
     if label in XHEIGHT_LETTERS:
         return not 0.75 < top < 1.25 or foot > 0.2 or (foot < -0.2 and not has_descending_h)
     return label in DESCENDER_LETTERS and foot > -0.12
+
+
+def _is_tall(label: str) -> bool:
+    """A capital or a letter with an ascender, without an accent, which would reach higher."""
+    return label in ASCENDER_LETTERS or label.isupper() and len(unicodedata.normalize("NFD", label)) == 1
 
 
 def _group_by_label(prints_by_page: dict[int, list[_Print]],

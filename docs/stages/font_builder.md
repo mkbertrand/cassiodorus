@@ -25,7 +25,9 @@ One font per style, from every glyph the readers and the clusterer labelled with
      its own (`E.alt`), which the font maps to the private-use character U+F0000 plus the letter's code point
      (`model.to_alternate_character`).
    - Letters with few prints (60 or fewer) are held against the font's letters that are sure: a "k" that fits the
-     book's "h" better than the other k's, or that has no ascender, is left out.
+     book's "h" better than the other k's, or that has no ascender, is left out. So is a capital, figure or letter with
+     an ascender more than 1.25 times as high as the sure ones usually are: it is of larger type. (The Missale's small
+     bold had an I, a Q and three figures of the text's type, 1.6 times too high.)
 
    Every print, not only the sample, is then aligned to its settled shapes, within 5 of the reduced canvas's pixels, or
    16 to the side when its cut is of an unusual width (Tesseract's boxes for thin letters often take in a neighbour),
