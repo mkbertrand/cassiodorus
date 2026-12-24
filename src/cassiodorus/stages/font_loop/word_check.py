@@ -4,9 +4,10 @@ For each word, the confusions recognizers make (letter_confusions.py) give other
 only when the book makes it likely: it prints that word several times as often as the word that was read ("et"
 against "ct"), or the languages' word lists know it and not the word read. This leaves 2% of the words. Each
 reading is then drawn in the font of the word's style, warped a little sideways to allow for uneven spacing, and
-compared with the scan. The word changes when another reading comes clearly nearer. Where the print is much wider than
-any reading, its letters are spaced ("M I S S A R U M"), and the readings are drawn spaced to its width: the warp
-reaches twice a word's width at most, and beyond it a word could not be compared at all.
+compared with the scan. The word changes when another reading comes clearly nearer. The warp fits a word
+worse the more it stretches it, and reaches twice its width at most. So where the print is much wider than the word is
+in the font, its letters are spaced ("M I S S A R U M"), and each reading is drawn with spaced letters too. The better
+of its two fits counts: printers kept some letters together in spaced words ("Ö f f e n t l i ch k e i t").
 
 Neither half is enough alone (15 dev books, 45,060 words): by its shape, nearly one correct word in ten would lose
 to some other word, and going by counts breaks more words than it mends. The more confident the recognizer was, the
@@ -86,7 +87,7 @@ MAX_INK_BESIDE_WORD_X_HEIGHTS = 0.6
 BLUR_SIGMA_PX = 1.0  # blur, in pixels at X_HEIGHT_PX, that forgives small differences of outline
 MAX_LETTER_SHIFT_X_HEIGHTS = 0.25  # x-heights a letter may stand from its place in the font's spacing...
 COLUMN_SHIFT_COST = 0.4  # ...and the cost of each column skipped or doubled for it
-MIN_SPACED_WIDTH_RATIO = 1.4  # times the widest reading's width from which a word's letters are printed spaced
+MIN_SPACED_WIDTH_RATIO = 1.2  # times the narrowest reading's width from which readings are drawn spaced as well
 MIN_LETTER_INK_SHARE = 0.4  # share of full ink from which a pixel belongs to a letter
 MIN_CONTRAST_GRAY_LEVELS = 40  # gray levels between a line's paper and its ink
 MIN_X_HEIGHT_PX = 8  # pixels: smaller print shows too little
@@ -406,14 +407,14 @@ def _measure_distances(gray: np.ndarray, doubtful_word: _DoubtfulWord, faces: _W
     if word_scan is None:
         return None
     scan, baseline = word_scan
-    widest_reading_ems = max(faces.advance(doubtful_word.style, text) for text in doubtful_word.readings)
-    is_spaced = scan.shape[1] > MIN_SPACED_WIDTH_RATIO * widest_reading_ems * X_HEIGHT_PX / XHEIGHT_EM
+    narrowest_reading_ems = min(faces.advance(doubtful_word.style, text) for text in doubtful_word.readings)
+    is_spaced = scan.shape[1] > MIN_SPACED_WIDTH_RATIO * narrowest_reading_ems * X_HEIGHT_PX / XHEIGHT_EM
 
     def measure_reading(text: str, baseline_row: int) -> float:
-        drawn = faces.draw(doubtful_word.style, text, scan.shape[0], baseline_row,
-                           scan.shape[1] if is_spaced else None)
-        return (_measure_distance(cv2.GaussianBlur(drawn, (0, 0), BLUR_SIGMA_PX), scan)
-                if drawn.shape[1] > 1 else math.inf)
+        drawings = [faces.draw(doubtful_word.style, text, scan.shape[0], baseline_row, spaced_width)
+                    for spaced_width in ((None, scan.shape[1]) if is_spaced else (None,))]
+        return min(_measure_distance(cv2.GaussianBlur(drawn, (0, 0), BLUR_SIGMA_PX), scan)
+                   if drawn.shape[1] > 1 else math.inf for drawn in drawings)
 
     own_distance, baseline_row = min((measure_reading(doubtful_word.readings[0], baseline + d), baseline + d)
                                      for d in (0, -1, 1))
