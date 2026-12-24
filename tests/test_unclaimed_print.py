@@ -311,6 +311,39 @@ class LeftoversTest(unittest.TestCase):
         self.assertEqual((done.plates, done.dirt), (1, 0))
         self.assertIn("picture", " ".join(f.reason for f in flag_leftovers([got], [done]) if f.page == 0))
 
+    def test_a_plate_with_a_word_or_two_on_it_is_a_picture_too(self):
+        name = [("Rordorf", 300)]
+        drawn = _Page(self, [[]] * 11 + [name])
+        for y in range(150, H - 150, 10):
+            drawn.image[y:y + 4, 120:W - 120] = 30
+        got, done = drawn.claim(Reader())
+        self.assertEqual([(r.id, r.box) for r in got.regions], [("p0000-plate0", Box(0, 0, W, H))])
+        self.assertEqual((done.plates, done.dirt), (1, 0))
+
+    def test_a_plate_above_lines_as_wide_keeps_its_tones(self):
+        """Between the text's sides, print that nothing holds is otherwise shown as ink alone."""
+        drawn = _Page(self, [[]] * 8 + ROWS[:4])
+        for y in range(150, 550, 10):
+            drawn.image[y:y + 4, 120:W - 120] = 30
+        got, done = drawn.claim(Reader())
+        self.assertEqual([(r.id, r.box.y) for r in got.regions], [("r0", 40), ("p0000-plate0", 150)])
+        self.assertEqual(_texts(got)[-1], "lorem ipsum dolor amet")
+        self.assertEqual((done.plates, done.dirt), (1, 0))
+
+    def test_words_in_a_frame_or_under_a_stain_are_text(self):
+        title = _Page(self, [[]] * 5 + [[("Missale", 300)]])  # a word alone, in a frame
+        title.image[60:66, 60:W - 60] = title.image[H - 66:H - 60, 60:W - 60] = 30
+        title.image[60:H - 60, 60:66] = title.image[60:H - 60, W - 66:W - 60] = 30
+        page = _Page(self, ROWS)  # a page of text, with hatching between its lines
+        for n in range(len(ROWS)):
+            for y in range(90 + ROW * n, 112 + ROW * n, 7):
+                page.image[y:y + 4, 60:W - 60] = 30
+        page.image[90:112 + ROW * (len(ROWS) - 1), 60:66] = 30
+        for drawn, words in ((title, "Missale"), (page, "lorem ipsum dolor amet")):
+            got, done = drawn.claim(Reader())
+            self.assertEqual(done.plates, 0, words)
+            self.assertIn(words, _texts(got))
+
     def test_a_frame_that_runs_off_the_scan_is_shown_around_the_text(self):
         drawn = _Page(self, ROWS)
         drawn.image[20:24, 60:] = drawn.image[H - 24:H - 20, 60:] = 30

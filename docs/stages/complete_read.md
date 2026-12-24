@@ -140,9 +140,13 @@ they say:
 5. Ink over a twentieth of the page or more is a picture wherever it stands. Without a word on it, it becomes a figure
    region cut from the scan; on a leaf without any words, a plate or the cover, that is the whole page, so that the thin
    frame around an engraving and the engraver's name are shown too. Pictures are otherwise only looked for on pages
-   with five lines of text. Around words it is a
-   frame that runs off the scan, and its ink is kept. The largest piece of real dirt on 784 pages covers 2.1% of its
-   page, the smallest such picture 31%.
+   with five lines of text. Around words it is a frame that runs off the scan, and its ink is kept. But a picture may
+   have words on it too: the engraver's name, or letters the reader saw in a robe. When ink reaches over 40% of the
+   area and the page's words take under 3% of the page, the whole page is the picture, words and all. An area filled
+   like that with no word on it is a picture between the text's sides too, where other ink falls under step 4 and
+   would lose its gray tones. The one such
+   engraving in the 1852 Missale has 74% and 0.9%; 421 pages with a frame or scattered print, 8% at most and 8.6% at
+   least. The largest piece of real dirt on 784 pages covers 2.1% of its page, the smallest such picture 31%.
 6. The rest is no print: shadows of the gutter, the scan's edge, stains paler than half of the text's darkness, a
    scanner's watermark. `PageImages.dirt` names a mask of it, so that nothing is dropped without a trace.
 
