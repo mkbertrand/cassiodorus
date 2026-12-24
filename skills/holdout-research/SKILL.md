@@ -12,8 +12,9 @@ Find **15–20 diverse, US public-domain (`year <= 1930`) books** to test `cassi
 Write outputs to a sealed folder **outside** the `cassiodorus` repository (default: `~/cassiodorus-holdout/`):
 - `candidates-YYYY-MM-DD.csv` — exact 17-column schema from `templates/candidates-header.csv`
 - `notes-YYYY-MM-DD.md` — short human-review table copied from `templates/notes-template.md`
+- `ledger.csv` — append newly validated rows directly (still metadata only; never download PDFs during research)
 
-Never modify `corpus/*.csv`, never commit holdout candidate lists or scans into `cassiodorus`, and never send the chosen holdout books to a coding agent.
+Never modify `corpus/*.csv`, never commit holdout candidate lists, ledgers, or scans into `cassiodorus`, and never send the chosen holdout books to a coding agent.
 
 ## Workflow
 
@@ -24,18 +25,28 @@ Never modify `corpus/*.csv`, never commit holdout candidate lists or scans into 
    - Respect site rate limits and back-off (Wikisource returns HTTP 429 often). Use a generic User-Agent with no personal details.
    - Prefer entries with proofread transcriptions (`gold` or `gold-B`), and still include a few unannotated liturgical/hard-layout scans (`tier` empty, noted in `notes`) for visual QA and ink-conservation checks.
 4. **Verify every candidate:**
-   - Publication year is **1930 or earlier** (US public domain) and source/license is recorded in `notes`.
+   - Publication year (including the **end** of any multi-year range) is **1930 or earlier** (US public domain) and source/license is recorded in `notes`. Verify item metadata via catalog APIs (e.g. Archive.org `/metadata/<id>`) to confirm a downloadable PDF exists and get exact byte size — search indexes can list only a start year or omit missing PDFs.
    - `url` (and `scan_url` when separate) are direct, working `http(s)://` links.
    - `split` is `test`.
    - `notes` states the printer/origin, layout features, PDF structure if known (e.g., MRC layered PDF vs. single-image scan), and **what blind spot it tests**.
-5. **Validate deterministically:** Run the validator script before handing the list to the maintainer:
+5. **Validate deterministically:** Run the validator script before appending to `ledger.csv`:
    ```bash
    python3 skills/holdout-research/scripts/validate_candidates.py \
      ~/cassiodorus-holdout/candidates-YYYY-MM-DD.csv \
      --corpus corpus
    ```
    Fix any errors it reports until exit code is `0`.
-6. **Hand off for review:** Present the summary table from `notes-YYYY-MM-DD.md` so the maintainer can approve or drop rows in ~2 minutes. Do **not** run `corpus/download.py` automatically.
+6. **Append directly to `ledger.csv` (guarded auto-approval):**
+   ```bash
+   python3 skills/holdout-research/scripts/append_to_ledger.py \
+     ~/cassiodorus-holdout/candidates-YYYY-MM-DD.csv \
+     --ledger ~/cassiodorus-holdout/ledger.csv
+   ```
+   Guardrails enforced automatically:
+   - Rows with `year <= 1930`, a direct `scan_url` on an allowlisted PD host (`archive.org`, `gallica.bnf.fr`, `e-rara.ch`, `digitale-sammlungen.de`, `biodiversitylibrary.org`, `wikisource.org`, `wikimedia.org`), and known size `<= 150 MB` are appended as `status=active`, `public_domain=true`.
+   - Rows missing a direct `scan_url`, exceeding `150 MB`, or outside the allowlisted hosts are appended as `status=paused` for manual review (never auto-activated).
+   - Existing IDs in `ledger.csv` are skipped so reruns are idempotent.
+7. **Hand off summary:** Present the summary table from `notes-YYYY-MM-DD.md` and report how many rows were added as `active` vs. `paused`. Do **not** download PDFs or run `corpus/download.py` automatically.
 
 ## Hard rules
 
