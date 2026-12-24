@@ -74,6 +74,38 @@ class SlantStylesTest(unittest.TestCase):
             found.append([w.style_id for p in book.pages for w in p.regions[0].lines[0].words])
         self.assertEqual(found, [["s1", "s0", "s0", "s0", "s0", "s1", "s0", "s0"]] * 2)
 
+    def assign_styles(self, texts: str, slanting: str) -> list[str | None]:
+        """The styles of the words of some lines (parted by "/"), of which these have slanting strokes."""
+        with tempfile.TemporaryDirectory() as folder:
+            lines, rows = [], []
+            for line_idx, line_text in enumerate(texts.split("/")):
+                y, line_words = 40 * line_idx, line_text.split()
+                rows.append(np.hstack([_strokes(15 if word in slanting.split() else 0) for word in line_words]))
+                lines.append(Line(f"l{line_idx}", Box(0, y, 160 * len(line_words), 40),
+                                  [Word(word, Box(160 * i, y, 160, 40)) for i, word in enumerate(line_words)]))
+            width = max(row.shape[1] for row in rows)
+            ink = np.vstack([np.pad(row, ((0, 0), (0, width - row.shape[1]))) for row in rows])
+            cv2.imwrite(str(Path(folder) / "b.png"), np.where(ink >= 0.5, 0, 255).astype(np.uint8))
+            page = Page(0, width, len(ink), 300.0, PageImages("b.png", bilevel="b.png"),
+                        regions=[Region("r", RegionType.TEXT, Box(0, 0, width, len(ink)), lines=lines)])
+            text_styles.SlantStyles().assign(Book("b", "", "", pages=[page]), [], LabelPolicy(0.02, 1),
+                                             Workspace(Path(folder)))
+        return [word.style_id for line in lines for word in line.words]
+
+    def test_round_letters_make_no_italic_in_a_book_without(self):
+        """The Missale's "ego" and "ergo" are upright."""
+        self.assertEqual(self.assign_styles("ego nunc/ergo dum/nunc grege/minimum nunc", "ego ergo grege minimum"),
+                         ["s0"] * 6 + ["s1", "s0"])
+
+    def test_round_letters_are_italic_in_a_book_with_italic(self):
+        self.assertEqual(self.assign_styles("ego nunc/minimum dum/nunc tantum", "ego minimum tantum"),
+                         ["s1", "s0", "s1", "s0", "s0", "s1"])
+
+    def test_round_letters_beside_a_slanting_word_are_italic(self):
+        self.assertEqual(self.assign_styles("versa voce minimum versa/nunc ego/ergo dum/grege dum/gressa nunc/age dum",
+                                            "versa voce minimum ego ergo grege gressa age"),
+                         ["s1"] * 4 + ["s0"] * 10)
+
     def test_a_fount_of_capitals_borrows_no_letters_of_the_text(self):
         lines = [Line(f"l{n}", Box(0, 50 * n, 640, 40), [Word("DEUS", Box(0, 50 * n, 160, 40))]) for n in range(3)]
         book = Book("b", "", "", pages=[Page(0, 640, 150, 300.0, PageImages("m.png"), regions=[

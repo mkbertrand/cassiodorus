@@ -6,6 +6,11 @@ the inking; a font's fit cannot tell italic from heavily inked roman, but slant 
 pages every italic word measured 9° or more and 1,505 of 1,592 words 0°; on the French and Fraktur dev
 pages, 2 of 4,173 words measured 8° or more.
 
+A word of round letters has hardly a stroke to go by, and "ego" and "ergo" may seem to slant where they stand upright.
+In a book with italic most such words are italic all the same ("vice versa"); 21 of 37 were on the dev pages. In one
+without, they are nearly all there is: 307 of the 355 slanting words of the 1852 Missale, which made it an italic font.
+So the book decides: they count only where they are fewer than the slanting words that can be relied on.
+
 Bold is told by stroke width against x-height (bold_words.py): twice a word's ink over the length of its outline. The
 outline matters: widths taken from the pixels' distance to the paper come in steps. At 4 pixels a stroke the next is a
 third heavier, and one word in five of a plain book (Michelet, La Mer) was "bold".
@@ -17,6 +22,7 @@ they have styles, and so fonts, of their own.
 from __future__ import annotations
 
 import logging
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
 
@@ -40,6 +46,8 @@ SLANT_TANGENTS = np.tan(np.radians(TRIED_SLANTS_DEG))
 MAX_SLANT_HEIGHT_PX = 40  # pixels: a taller word is measured shrunk to this height
 MIN_ITALIC_SLANT_DEG = 8.0  # degrees: a word slanting this much or more is italic
 MIN_MEASURED_LETTERS = 3  # letters a word needs for its slant or weight to be measured
+STEMLESS_LETTERS = frozenset("acegosvwxyzæœACGOQSVWXYZÆŒ")  # letters of roman type without an upright stroke
+MIN_LETTERS_WITH_STEMS = 2  # letters with an upright stroke that a word's slant can be relied on by
 MIN_WORDS_FOR_PROCESSES = 20_000  # words from which worker processes, slow to start, are worth it
 MIN_WORDS_FOR_SIZED_STYLE = 100  # italic or bold words that a size needs for a style of its own; fewer share the text's
 MIN_BOLD_WORDS_SHARE = 0.002  # share of a book's words that bold needs to be a style: fewer are blots
@@ -76,7 +84,7 @@ class SlantStyles:
 
         size_by_word = {id(word): find_nearest_size(line) for line, word in words}
         fount_by_word = {id(word): fount_by_line[id(line)] for line, word in words if id(line) in fount_by_line}
-        slanting = {wid for wid, slant in slants.items() if slant >= MIN_ITALIC_SLANT_DEG}
+        slanting = _drop_doubtful_slants(book, {wid for wid, slant in slants.items() if slant >= MIN_ITALIC_SLANT_DEG})
         italic = _add_words_between(book, slanting, slants) - set(fount_by_word)
         min_words = {"s1": policy.min_support, "s2": max(policy.min_support, MIN_BOLD_WORDS_SHARE * len(weights))}
         lines_by_page = [[line for region in page.regions if region.type in TEXT_REGIONS for line in region.lines]
@@ -187,6 +195,24 @@ def _measure_page(job: tuple[str, list[Box]]) -> list[tuple[float, float]] | Non
     return [(measure_word_slant(crop), measure_word_stroke(crop)) for crop in crops]
 
 
+def _drop_doubtful_slants(book: Book, slanting: set[int]) -> set[int]:
+    """The slanting words, without those of round letters that no slanting word stands beside, if these are the most."""
+    sure: set[int] = set()
+    for words in (line.words for page in book.pages for region in page.regions for line in region.lines):
+        is_sure = [id(word) in slanting and _has_stems(word.text) for word in words]
+        for order in (range(1, len(words)), range(len(words) - 2, -1, -1)):  # each run of slanting words, both ways
+            for word_idx in order:
+                is_beside_sure = is_sure[word_idx - 1 if order.step == 1 else word_idx + 1]
+                is_sure[word_idx] = is_sure[word_idx] or is_beside_sure and id(words[word_idx]) in slanting
+        sure.update(id(word) for word, is_word_sure in zip(words, is_sure) if is_word_sure)
+    doubtful_count = len(slanting) - len(sure)
+    if doubtful_count <= len(sure):
+        return slanting
+    log.info("font loop: %d words of round letters seem to slant, beside %d italic ones: taken for upright",
+             doubtful_count, len(sure))
+    return sure
+
+
 def _add_words_between(book: Book, found: set[int], measured: dict[int, float]) -> set[int]:
     """The words found, and those too short to be measured that stand between two of them (the "de" of an italic
     phrase)."""
@@ -201,6 +227,12 @@ def _add_words_between(book: Book, found: set[int], measured: dict[int, float]) 
                     if id(words[word_idx - 1]) in extended and id(words[word_idx + 1]) in extended:
                         extended.add(id(word))
     return extended
+
+
+def _has_stems(text: str) -> bool:
+    """Whether a word has enough letters with an upright stroke for its slant to be measured by."""
+    letters = [letter for letter in unicodedata.normalize("NFD", text) if letter.isalpha()]
+    return sum(letter not in STEMLESS_LETTERS for letter in letters) >= MIN_LETTERS_WITH_STEMS
 
 
 def _share_nothing() -> None:

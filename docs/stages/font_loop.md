@@ -14,7 +14,10 @@ ink columns sharpest. Roman and Fraktur words measure 0° (a few -2° to -10°: 
 ones 11° to 23°: on the English dev pages, 1,505 of 1,592 words measured 0° and every italic word 9°
 or more; on the French and Fraktur dev pages, 2 of 4,173 words measured 8° or more. Words of 8° or
 more are italic, and so is a short word (under 3 letters) between two italic words. A font's fit
-cannot tell italic from heavily inked roman; slant can.
+cannot tell italic from heavily inked roman; slant can. Words of round letters ("ego", "ergo") may seem to slant where
+they are upright, having hardly a stroke to go by. In a book with italic most of them are italic all the same, so
+they count only where they are fewer than the words with two or more stems that slant, and those beside them. In the
+1852 Missale they were 307 of 355, and gave it an italic font of upright letters.
 
 Bold (`stages/font_loop/bold_words.py`) is told by the width of a word's strokes: twice its ink over the length of its
 outline, as a share of the x-height, against what is usual for its size of type and its page. How heavy bold is differs:
