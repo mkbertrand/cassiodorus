@@ -290,8 +290,8 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(word_check._trim_columns(own).shape, (60, 40))
 
     def measure_spaced_word(self, printed: str, readings: tuple[str, ...], gap: int, kept: str = "") -> list[float]:
-        """How far each reading is from a word whose letters are printed so many pixels apart, but for some kept close to
-        the next."""
+        """How far each reading is from a word whose letters are printed so many pixels apart, but for some that are kept
+        close to the next."""
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(word_check, "XHEIGHT_EM", XHEIGHT):
             font = ImageFont.truetype(_font_file(folder), EM)
             faces = word_check._WordFaces({"s0": f"{folder}/font.ttf"})

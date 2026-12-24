@@ -34,7 +34,7 @@ from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, TextStyle, Word
 from .loop_control import LabelPolicy, LabelChanges
 from .average_shapes import _measure_line_xheights
-from .bold_words import find_bold_words
+from .bold_words import find_bold_words, has_bold_face
 from .heading_designs import split_founts_by_design
 from .letter_boxes import fit_letter_boxes
 from .type_sizes import set_capitals, set_sizes
@@ -50,7 +50,6 @@ STEMLESS_LETTERS = frozenset("acegosvwxyzæœACGOQSVWXYZÆŒ")  # letters of rom
 MIN_LETTERS_WITH_STEMS = 2  # letters with an upright stroke that a word's slant can be relied on by
 MIN_WORDS_FOR_PROCESSES = 20_000  # words from which worker processes, slow to start, are worth it
 MIN_WORDS_FOR_SIZED_STYLE = 100  # italic or bold words that a size needs for a style of its own; fewer share the text's
-MIN_BOLD_WORDS_SHARE = 0.002  # share of a book's words that bold needs to be a style: fewer are blots
 OUTLINE_LENGTH_PER_EDGE_PX = 0.785  # length of a round outline (π/4), for each pixel edge along it
 
 
@@ -86,19 +85,22 @@ class SlantStyles:
         fount_by_word = {id(word): fount_by_line[id(line)] for line, word in words if id(line) in fount_by_line}
         slanting = _drop_doubtful_slants(book, {wid for wid, slant in slants.items() if slant >= MIN_ITALIC_SLANT_DEG})
         italic = _add_words_between(book, slanting, slants) - set(fount_by_word)
-        min_words = {"s1": policy.min_support, "s2": max(policy.min_support, MIN_BOLD_WORDS_SHARE * len(weights))}
         lines_by_page = [[line for region in page.regions if region.type in TEXT_REGIONS for line in region.lines]
                          for page in book.pages]
         bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in fount_by_word},
-                               size_by_word, min_words["s2"]) - set(fount_by_word) - italic
+                               size_by_word, policy.min_support) - set(fount_by_word) - italic
+        has_italic = len(italic) >= policy.min_support
+        has_bold = has_bold_face([line for lines in lines_by_page for line in lines], bold, len(weights),
+                                 policy.min_support)
         styles = [TextStyle("s0")]
         style_by_word: dict[int, str] = {}  # word -> its style
-        for style, word_ids in ((TextStyle("s1", italic=True), italic), (TextStyle("s2", bold=True), bold)):
-            if len(word_ids) >= min_words[style.id]:
+        for style, word_ids, is_in_book in ((TextStyle("s1", italic=True), italic, has_italic),
+                                            (TextStyle("s2", bold=True), bold, has_bold)):
+            if is_in_book:
                 styles.append(style)
                 style_by_word.update(dict.fromkeys(word_ids, style.id))
             log.info("font loop: %d %s words%s", len(word_ids), "italic" if style.italic else "bold",
-                     "" if len(word_ids) >= min_words[style.id] else f", under {min_words[style.id]:.0f}: no style")
+                     "" if is_in_book else ": too few for a style")
         base_styles = list(styles)
         for size_number in range(1, len(sizes)):
             for base_style in base_styles:

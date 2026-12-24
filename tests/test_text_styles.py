@@ -8,19 +8,23 @@ import numpy as np
 
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Book, Box, Line, Page, PageImages, Region, RegionType, Word
-from cassiodorus.stages.font_loop import text_styles
+from cassiodorus.stages.font_loop import bold_words, text_styles
 from cassiodorus.stages.font_loop.loop_control import LabelPolicy
 from cassiodorus.stages.font_loop.text_styles import measure_word_slant, measure_word_stroke
 
 
-def _strokes(angle: float) -> np.ndarray:
+def _strokes(angle: float, stroke_px: int = 4) -> np.ndarray:
     """Five vertical strokes, sheared to lean right by `angle` degrees."""
     ink = np.zeros((40, 120), np.float32)
     for x in range(20, 100, 18):
-        ink[5:35, x:x + 4] = 1.0
+        ink[5:35, x:x + stroke_px] = 1.0
     t = np.tan(np.radians(angle))
     m = np.float32([[1, -t, t * 40], [0, 1, 0]])  # the top moves right: a forward lean
     return cv2.warpAffine(ink, m, (120 + 40, 40))
+
+
+def _get_equal_xheights(book: Book) -> dict[int, float]:
+    return {id(line): 30.0 for page in book.pages for region in page.regions for line in region.lines}
 
 
 class WordSlant(unittest.TestCase):
@@ -74,13 +78,14 @@ class SlantStylesTest(unittest.TestCase):
             found.append([w.style_id for p in book.pages for w in p.regions[0].lines[0].words])
         self.assertEqual(found, [["s1", "s0", "s0", "s0", "s0", "s1", "s0", "s0"]] * 2)
 
-    def assign_styles(self, texts: str, slanting: str) -> list[str | None]:
-        """The styles of the words of some lines (parted by "/"), of which these have slanting strokes."""
+    def assign_styles(self, texts: str, slanting: str, heavy: str = "") -> list[str | None]:
+        """The styles of the words of some lines (parted by "/"), of which these have slanting or heavy strokes."""
         with tempfile.TemporaryDirectory() as folder:
             lines, rows = [], []
             for line_idx, line_text in enumerate(texts.split("/")):
                 y, line_words = 40 * line_idx, line_text.split()
-                rows.append(np.hstack([_strokes(15 if word in slanting.split() else 0) for word in line_words]))
+                rows.append(np.hstack([_strokes(15 if word in slanting.split() else 0,
+                                                9 if word in heavy.split() else 4) for word in line_words]))
                 lines.append(Line(f"l{line_idx}", Box(0, y, 160 * len(line_words), 40),
                                   [Word(word, Box(160 * i, y, 160, 40)) for i, word in enumerate(line_words)]))
             width = max(row.shape[1] for row in rows)
@@ -105,6 +110,15 @@ class SlantStylesTest(unittest.TestCase):
         self.assertEqual(self.assign_styles("versa voce minimum versa/nunc ego/ergo dum/grege dum/gressa nunc/age dum",
                                             "versa voce minimum ego ergo grege gressa age"),
                          ["s1"] * 4 + ["s0"] * 10)
+
+    def test_a_few_bold_lines_are_a_style_but_blots_are_none(self):
+        plain = "/nunc dum tantum" * 6
+        with (patch.object(bold_words, "MIN_BOLD_WORDS_SHARE", 0.9),
+              patch.object(bold_words, "MIN_WORDS_OF_BOLD_LINES", 2),
+              patch.object(text_styles, "_measure_line_xheights", _get_equal_xheights)):
+            self.assertEqual(self.assign_styles("Statio Petrum" + plain, "", "Statio Petrum"),
+                             ["s2"] * 2 + ["s0"] * 18)
+            self.assertNotIn("s2", self.assign_styles("Statio nunc/dum Petrum" + plain, "", "Statio Petrum"))
 
     def test_a_fount_of_capitals_borrows_no_letters_of_the_text(self):
         lines = [Line(f"l{n}", Box(0, 50 * n, 640, 40), [Word("DEUS", Box(0, 50 * n, 160, 40))]) for n in range(3)]

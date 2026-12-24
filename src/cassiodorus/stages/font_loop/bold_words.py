@@ -6,6 +6,11 @@ weight in one book, 1.24 times in a breviary of 1888, whose headings a fixed lim
 the book's own spread, and since single words of plain text are that heavy by chance, bold is a stretch of words with
 some letters in it. Where a book has enough of them, their weight is known, and whole lines nearer to it than to the
 text's are bold too.
+
+Enough is a share of the book's words, for chance and blots make some in many books, and more in a longer one. But those
+stand singly in lines of the text's weight, where headings and other bold type mostly fill a line. So a hundred words in
+lines that are bold from end to end are enough in a book of any length. (The 1852 Missale prints its station lines in
+bold: 565 words, 511 of them in such lines, among 286,227.)
 """
 
 from __future__ import annotations
@@ -22,6 +27,8 @@ from cassiodorus.shared.model import Line, Word
 MIN_BOLD_SPREADS = 4.5  # times the spread of the book's words that a bold word is heavier than usual...
 MIN_MAX_BOLD_WEIGHT_RATIO = 1.17, 1.4  # ...within these bounds, times the usual weight
 MIN_BOLD_LINE_SPREADS = 2.5  # the same for a whole line, once the weight of the book's bold is known
+MIN_BOLD_WORDS_SHARE = 0.002  # share of a book's words that bold needs to be a face of its own: fewer may be blots...
+MIN_WORDS_OF_BOLD_LINES = 100  # ...unless so many words stand in lines that are bold from end to end
 MIN_BOLD_LETTERS = 6  # letters and figures that a stretch of bold words has together
 MIN_WORDS_FOR_PAGE_WEIGHT = 20  # words that tell how heavily a page is inked...
 # ...and how light or heavy, against the book, it can be: beyond that its type is bold
@@ -31,9 +38,9 @@ QUARTILES_TO_SPREAD_RATIO = 1.35  # between the quartiles of a normal distributi
 
 
 def find_bold_words(lines_by_page: list[list[Line]], weights: dict[int, float], size_by_word: dict[int, int],
-                    min_words: float) -> set[int]:
+                    min_support: int) -> set[int]:
     """The bold words of a book, by id(). weights: of the words long enough to be measured; size_by_word: each one's
-    size of type; min_words: how many clearly bold words show that the book has a bold face at all."""
+    size of type; min_support: words that any style needs."""
     relative_weights = _compare_with_usual(lines_by_page, weights, size_by_word)
     if not relative_weights:
         return set()
@@ -43,7 +50,7 @@ def find_bold_words(lines_by_page: list[list[Line]], weights: dict[int, float], 
     lines = [line for lines in lines_by_page for line in lines]
     bold_words = {id(word) for line in lines for stretch in _find_heavy_stretches(line, relative_weights, min_weight)
                   for word in stretch}
-    if len(bold_words) < min_words:
+    if not has_bold_face(lines, bold_words, len(weights), min_support):
         return bold_words
     usual_bold_weight = statistics.median(relative_weights[i] for i in bold_words if i in relative_weights)
     min_line_weight = max(1 + MIN_BOLD_LINE_SPREADS * spread, (1 + usual_bold_weight) / 2)
@@ -52,6 +59,16 @@ def find_bold_words(lines_by_page: list[list[Line]], weights: dict[int, float], 
                                                                                 min_line_weight):
             bold_words.update(id(word) for word in line.words)
     return bold_words
+
+
+def has_bold_face(lines: list[Line], bold_words: set[int], measured_word_count: int, min_support: int) -> bool:
+    """Whether the words found bold are enough to show that the book has a bold face, and are not blots."""
+    if len(bold_words) < min_support:
+        return False
+    if len(bold_words) >= MIN_BOLD_WORDS_SHARE * measured_word_count:
+        return True
+    bold_line_words = sum(len(line.words) for line in lines if all(id(word) in bold_words for word in line.words))
+    return bold_line_words >= MIN_WORDS_OF_BOLD_LINES
 
 
 def _compare_with_usual(lines_by_page: list[list[Line]], weights: dict[int, float],

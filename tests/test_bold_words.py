@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from cassiodorus.shared.model import Box, Line, Word
-from cassiodorus.stages.font_loop.bold_words import find_bold_words
+from cassiodorus.stages.font_loop.bold_words import find_bold_words, has_bold_face
 
 
 class Print:
@@ -34,8 +34,8 @@ class Print:
         self.pages[-1].append(line)
         return line
 
-    def find(self, min_words: float = 20) -> set[int]:
-        return find_bold_words(self.pages, self.weights, self.sizes, min_words)
+    def find(self, min_support: int = 20) -> set[int]:
+        return find_bold_words(self.pages, self.weights, self.sizes, min_support)
 
 
 def _get_ids(*lines: Line) -> set[int]:
@@ -91,6 +91,18 @@ class BoldWordsTest(unittest.TestCase):
             book.add_line("minora verba", 0.17 * (1.45 + 0.01 * (n % 3)), size=1)
             book.add_line("MDCXXXI. CAPITULUM", 0.17 * (1.3 + 0.01 * (n % 3)))
         self.assertEqual(book.find(), set())
+
+    def test_bold_lines_show_a_face_in_a_book_of_any_length(self):
+        """The Missale's station lines are 565 of 286,227 words. Blots are words in lines of plain ones."""
+        book = Print()
+        book.pages.append([])
+        bold_lines = [book.add_line("Statio ad Petrum", 0.3) for _ in range(40)]
+        mixed_lines = [book.add_line("eorum adversum lectio", [0.3, 0.17, 0.17]) for _ in range(120)]
+        blots = {id(line.words[0]) for line in mixed_lines}
+        for bold_words, word_count, is_face in ((_get_ids(*bold_lines), 300_000, True), (blots, 300_000, False),
+                                                (_get_ids(*bold_lines[:33]), 300_000, False), (blots, 60_000, True),
+                                                (_get_ids(*bold_lines[:6]), 100, False)):
+            self.assertEqual(has_bold_face([*bold_lines, *mixed_lines], bold_words, word_count, 20), is_face)
 
     def test_nothing_measured(self):
         self.assertEqual(find_bold_words([[]], {}, {}, 20), set())

@@ -20,14 +20,16 @@ they count only where they are fewer than the words with two or more stems that 
 1852 Missale they were 307 of 355, and gave it an italic font of upright letters.
 
 Bold (`stages/font_loop/bold_words.py`) is told by the width of a word's strokes: twice its ink over the length of its
-outline, as a share of the x-height, against what is usual for its size of type and its page. How heavy bold is differs:
-1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings ("Ad Sextam.") a fixed
-limit of 1.4 missed. The words of plain text spread by 4 to 6%, so a bold one is 4.5 of the book's own spreads heavier
-than usual, and as one in thousands is so by chance, bold is a stretch of words with six letters or more. When these are
-at least 20 words and 0.2% of the book's, whole lines nearer to their weight than to the text's are bold too. In books without bold
-type at most 0.4% of the words are taken for it, while the headings of those with it (Canada, the Catalan ordinances,
-the Marburg newspaper) are bold. Small capitals are not told apart yet. Stage 9 falls back to FreeSerif Italic or Bold for a
-letter the style's font lacks.
+outline, as a share of the x-height, against what is usual for its size of type and its page. How heavy bold is
+differs: 1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings ("Ad Sextam.")
+a fixed limit of 1.4 missed. The words of plain text spread by 4 to 6%, so a bold one is 4.5 of the book's own spreads
+heavier than usual, and as one in thousands is so by chance, bold is a stretch of words with six letters or more. The
+book has a bold face when these are at least 20 words, and either 0.2% of the book's or a hundred in lines that are
+bold from end to end; then whole lines nearer to their weight than to the text's are bold too. (A share alone fails
+long books: the station lines of the 1852 Missale, "Statio ad sanctam Mariam majorem.", are 565 bold words among
+286,227, ten too few.) In books without bold type at most 0.4% of the words are taken for it, while the headings of
+those with it (Canada, the Catalan ordinances, the Marburg newspaper) are bold. Small capitals are not told apart yet.
+Stage 9 falls back to FreeSerif Italic or Bold for a letter the style's font lacks.
 
 **Sizes** (`stages/font_loop/type_sizes.py`). Metal type is cut for each size: the Missale's small print has other
 proportions than its text, and one font averaged from both fits neither. The lines of a book, counted by the height
