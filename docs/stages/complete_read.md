@@ -72,6 +72,10 @@ Then words that were read twice go (`double_reads.py`): beside a picture, the ar
 overlap, and a line that lies in two of them was in the book twice, one over the other. Of two words at one place that
 read alike, or of which one is a piece of the other, the one in the longer line stays. In the Missale that is 49 words on
 29 pages. Two words at one place that read differently both stay: their boxes may be wrong.
+Words are at one place when half of the narrower one's width is shared and their middles are at most 0.35 of a row apart.
+A row counts as no lower than the page's usual line, for a word's box may be a strip of 6 to 20 pixels in a row of 45.
+Such a word's own print then counts as left over and is read again as a word, so the check runs a second time after
+[print that is left over](#print-that-nothing-holds-complete_readunclaimed_printpy-on-by-default) has been read.
 Within a line, a word goes when it is the head or the tail of the one it stands on ("Dómine," and "e,"; "R" and "R.").
 So does a line that was read out of the tops of another line's letters: its area was cut too low, and the ascenders, accents
 and dots in it read as "aefa" or ". . . r.", which were printed over the line itself. At least 0.3 of its words' area lies in

@@ -37,18 +37,24 @@ from .unread_pages import keep_unread_pages_whole
 def complete_text(book: Book, environment: RunEnvironment) -> Book:
     book = _read_book_again(book, environment)
     book, line_heirs, double_read_flags = drop_double_reads(book, environment.workspace.root)
+    all_line_heirs = [line_heirs]
     book, unread_page_flags = keep_unread_pages_whole(book)
     book = add_flags(book, *double_read_flags, *unread_page_flags)
     if environment.tools.settings.get("complete_read.leftovers", "1") == "1":
         book, leftover_flags = _claim_book_leftovers(drop_misread_ornaments(book), build_router(book, environment),
                                                      environment)
-        book = add_flags(book, *leftover_flags)
+        # Print left over beside a word whose box was too small may be that word's, which is then read twice.
+        book, line_heirs, double_read_flags = drop_double_reads(book, environment.workspace.root)
+        all_line_heirs.append(line_heirs)
+        book = add_flags(book, *leftover_flags, *double_read_flags)
     book = read_letter_columns(read_daggers(book, environment.workspace, environment.workers))
     found_caps, dropped_word_count = read_drop_caps(environment.workspace)
     if found_caps is None:  # decoration was not looked for
         return book
     image_page_idxs = {flag.page for flag in unread_page_flags}
-    caps = [_move_to_heirs(cap, line_heirs) for cap in found_caps if cap.page not in image_page_idxs]
+    caps = [cap for cap in found_caps if cap.page not in image_page_idxs]
+    for line_heirs in all_line_heirs:
+        caps = [_move_to_heirs(cap, line_heirs) for cap in caps]
     book, cap_flags = _letter_drop_caps(book, caps, dropped_word_count)
     return add_flags(book, *cap_flags)
 

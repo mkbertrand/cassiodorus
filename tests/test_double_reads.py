@@ -2,7 +2,10 @@
 
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -10,6 +13,7 @@ import numpy as np
 from cassiodorus.shared.model import Book, Box, Line, Page, PageImages, Region, RegionType, Word, find_enclosing_box
 from cassiodorus.stages.complete_read.double_reads import drop_double_reads
 from cassiodorus.stages.special_blocks.find_initials import Cap
+from cassiodorus.stages.complete_read import complete_read_stage
 from cassiodorus.stages.complete_read.complete_read_stage import _move_to_heirs
 
 
@@ -77,6 +81,27 @@ class DoubleReadsTest(unittest.TestCase):
                 self.assertEqual("low" in [line.id for line in book.pages[0].regions[0].lines], is_kept, (y, height))
                 self.assertEqual(heirs, {} if is_kept else {(4, "low"): "last"})
 
+    def test_a_box_flatter_than_the_print_does_not_hide_a_double(self):
+        """Lines of 30 pixels; "Oratio." was read from a strip of 10 of a row's, or stands in the row above."""
+        def build_line(line_id: str, y: int, height: int, *words: str) -> Line:
+            placed_words = [Word(text, Box(200 + 200 * n, y, 140, height)) for n, text in enumerate(words)]
+            return Line(line_id, find_enclosing_box([w.box for w in placed_words]), placed_words)
+
+        usual_lines = [_line(f"u{n}", 400 + 40 * n, ("tecum", 200)) for n in range(4)]
+        for y, other_lines, expected in (
+                (104, usual_lines, ["Oratio."]),
+                (104, usual_lines[:1], ["Oratio.", "Oratio."]),  # no telling how high a row is
+                (92, usual_lines, ["Oratio.", "Oratio."])):  # the foot of another row's letters
+            flat_line, line = build_line("a", y, 10, "Oratio."), build_line("b", 101, 30, "Oratio.")
+            for lines in ([flat_line, line], [line, flat_line]):
+                with self.subTest(y=y, others=len(other_lines), first=lines[0].id):
+                    texts, line_heirs, _ = self._drop(lines, other_lines)
+                    self.assertEqual(texts[0], expected)
+                    self.assertEqual(line_heirs, {(4, "a"): "b"} if len(expected) == 1 else {})
+        texts, _, _ = self._drop([build_line("a", 104, 10, "Oratio.", "Deus,"), build_line("b", 101, 30, "Oratio.")],
+                                 usual_lines)
+        self.assertEqual(texts[0], ["Oratio. Deus,"])  # the longer line's, whatever its box
+
     def test_words_that_differ_or_stand_elsewhere_stay(self):
         for other in (_line("b", 100, ("quia", 200)), _line("b", 125, ("adhuc", 200)), _line("b", 100, ("adhuc", 270))):
             texts, _, flags = self._drop([_line("a", 100, ("adhuc", 200))], [other])
@@ -86,10 +111,39 @@ class DoubleReadsTest(unittest.TestCase):
         lines = [_line("a", 100, ("adhuc", 200))], [_line("b", 100, ("adhuc", 200))]
         self.assertEqual(self._drop(*lines, fallback_image="x.png")[0], [["adhuc"], ["adhuc"]])
 
+    def test_lines_set_sideways_are_left_alone(self):
+        turned_line = replace(_line("a", 100, ("adhuc", 200)), turned=90)
+        self.assertEqual(self._drop([turned_line], [_line("b", 100, ("adhuc", 200))])[0], [["adhuc"], ["adhuc"]])
+
     def test_a_drop_cap_goes_with_the_words_beside_it(self):
         cap = Cap(4, Box(0, 0, 9, 9), "a", (), 2.0, None, "above")
         moved_cap = _move_to_heirs(cap, {(4, "a"): "c", (5, "above"): "d"})
         self.assertEqual((moved_cap.line_id, moved_cap.line_id_above), ("c", "above"))
+
+    def test_print_left_over_does_not_double_a_word_that_was_read(self):
+        """The line "b" that holds all of the line "a" comes with the print left over; before it, "a" had "z"."""
+        def build_block(block_id: str, line: Line) -> Region:
+            return Region(block_id, RegionType.TEXT, line.box, lines=[line])
+
+        page = Page(4, 1000, 1000, 300.0, PageImages("", "", ""),
+                    regions=[build_block("r0", _line("z", 101, ("Glória", 200))),
+                             build_block("r1", _line("a", 100, ("Glória", 200), ("Patri", 340)))])
+        left_over = build_block("r2", _line("b", 101, ("Glória", 200), ("Patri", 340), ("etc.", 480)))
+        letter_drop_caps = mock.Mock(side_effect=lambda book, caps, dropped_count: (book, []))
+        environment = SimpleNamespace(tools=SimpleNamespace(second_reader=None, settings={}), workers=1,
+                                      workspace=SimpleNamespace(root=Path()))
+        with mock.patch.multiple(
+                complete_read_stage, build_router=mock.Mock(), _letter_drop_caps=letter_drop_caps,
+                _claim_book_leftovers=lambda book, *_: (replace(book, pages=[
+                    replace(p, regions=[*p.regions, left_over]) for p in book.pages]), []),
+                drop_misread_ornaments=lambda book: book, read_daggers=lambda book, *_: book,
+                read_letter_columns=lambda book: book,
+                read_drop_caps=lambda _: ([Cap(4, Box(0, 0, 9, 9), "z", (), 2.0, None, "")], 0)):
+            book = complete_read_stage.complete_text.__wrapped__(Book("b", "b", "b", pages=[page]), environment)
+        self.assertEqual([ln.text for r in book.pages[0].regions for ln in r.lines], ["Glória Patri etc."])
+        self.assertEqual([cap.line_id for cap in letter_drop_caps.call_args.args[1]], ["b"])
+        self.assertEqual([flag.reason for flag in book.flags],
+                         ["1 words read twice, kept once", "2 words read twice, kept once"])
 
 
 if __name__ == "__main__":

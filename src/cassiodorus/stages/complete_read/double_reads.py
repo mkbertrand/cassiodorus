@@ -2,8 +2,9 @@
 
 Beside a picture or a drop cap the areas of letters that are read alone overlap, and each reading brings the lines
 that both areas have; the second reader finishes a line that a line of its own goes on with. Of two words at one place
-that read alike, the one in the longer line stays. Within a line, a word goes when it is an end of the one it stands on
-("Dómine," and "e,"). Words that read differently are left alone: they may both be printed, in boxes that are wrong.
+that read alike, the one in the longer line stays, or, of lines as long, the one in the higher box. Within a line, a
+word goes when it is an end of the one it stands on ("Dómine," and "e,"). Words that read differently are left alone:
+they may both be printed, in boxes that are wrong.
 
 Nor is a line kept that was read out of the tops of another line's letters: its area was cut too low, and the ascenders,
 accents and dots in it read as "aefa" or ". . . r."."""
@@ -21,7 +22,9 @@ import numpy as np
 from cassiodorus.shared.model import TEXT_REGIONS, Book, Flag, Line, Page, Region, Word, find_enclosing_box
 
 MIN_SHARED_WIDTH_SHARE = 0.5  # share of the narrower word's width in the other, for them to be at one place...
-MAX_ROW_OFFSET_SHARE = 0.35  # ...and share of the lower one's height between their middles, at most
+# ...and share of a row's height between their middles, at most. A row is as high as the lower of the two boxes, but not
+# lower than the page's usual line: a box may be flatter than the print it was read from.
+MAX_ROW_OFFSET_SHARE = 0.35
 MIN_ALIKE_LETTER_SHARE = 0.6  # share of letters that two reads of one word have in common
 
 MIN_SLIVER_IN_LINE_SHARE = 0.3  # share of a sliver's words that lies in the words of the line it was read out of
@@ -50,7 +53,8 @@ def drop_double_reads(book: Book, root: Path) -> tuple[Book, dict[tuple[int, str
 def _find_doubled_words(page: Page) -> dict[int, str]:
     """The words, by identity, that a longer line has as well, or a longer word of their line; each with that line's
     id."""
-    lines = [line for region in page.regions if _has_loose_lines(region) for line in region.lines if not line.turned]
+    lines = _list_loose_lines(page)
+    usual_height = _measure_usual_height(lines) or 0
     letter_counts = {id(line): sum(c.isalnum() for c in line.text) for line in lines}
     rows = sorted(((word, line) for line in lines for word in line.words if _to_letters(word)),
                   key=lambda entry: entry[0].box.y)
@@ -59,7 +63,7 @@ def _find_doubled_words(page: Page) -> dict[int, str]:
         for other_word, other_line in rows[entry_idx + 1:]:
             if other_word.box.y > word.box.bottom:
                 break
-            if not _is_read_twice(word, other_word):
+            if not _is_read_twice(word, other_word, usual_height):
                 continue
             if other_line is line:
                 piece, whole = sorted((word, other_word), key=lambda w: (len(w.text), w.confidence))
@@ -68,7 +72,7 @@ def _find_doubled_words(page: Page) -> dict[int, str]:
                     doubled_words[id(piece)] = line.id
                 continue
             (shorter_line, lost_word), (longer_line, kept_word) = sorted(
-                ((line, word), (other_line, other_word)), key=lambda pair: letter_counts[id(pair[0])])
+                ((line, word), (other_line, other_word)), key=lambda pair: (letter_counts[id(pair[0])], pair[1].box.h))
             if id(kept_word) not in doubled_words:
                 doubled_words[id(lost_word)] = longer_line.id
     return doubled_words
@@ -76,11 +80,10 @@ def _find_doubled_words(page: Page) -> dict[int, str]:
 
 def _find_slivers(page: Page, root: Path) -> dict[int, str]:
     """The words, by identity, of lines read out of the tops of another line's letters, each with that line's id."""
-    lines = [line for region in page.regions if _has_loose_lines(region) for line in region.lines
-             if line.words and not line.turned]
-    if len(lines) < MIN_LINES_FOR_USUAL_HEIGHT:
+    lines = _list_loose_lines(page)
+    usual_height = _measure_usual_height(lines)
+    if usual_height is None:
         return {}
-    usual_height = median(line.box.h for line in lines)
     slivers, low_lines = [], []
     for line in lines:
         if line.box.h <= MAX_LOW_LINE_HEIGHT_RATIO * usual_height:
@@ -136,18 +139,30 @@ def _drop_words(page: Page, doubled_words: dict[int, str]) -> tuple[Page, dict[s
     return replace(page, regions=regions), line_heirs
 
 
+def _list_loose_lines(page: Page) -> list[Line]:
+    """The upright lines with words in the page's blocks of text."""
+    return [line for region in page.regions if _has_loose_lines(region) for line in region.lines
+            if line.words and not line.turned]
+
+
+def _measure_usual_height(lines: list[Line]) -> float | None:
+    """The height of a usual line of the page, or None when there are too few to tell."""
+    return median(line.box.h for line in lines) if len(lines) >= MIN_LINES_FOR_USUAL_HEIGHT else None
+
+
 def _has_loose_lines(region: Region) -> bool:
     """Whether a block is text whose lines stand for themselves; a table's belong to its cells."""
     return region.type in TEXT_REGIONS and region.fallback_image is None and region.table is None
 
 
-def _is_read_twice(word: Word, other_word: Word) -> bool:
-    """Whether two words are one print: at one place, and alike or one a part of the other."""
+def _is_read_twice(word: Word, other_word: Word, usual_height: float) -> bool:
+    """Whether two words are one print: at one place, and alike or one a part of the other. usual_height: of the
+    page's lines, or 0."""
     box, other_box = word.box, other_word.box
     shared_width = min(box.right, other_box.right) - max(box.x, other_box.x)
     row_offset = abs(box.y + box.h / 2 - other_box.y - other_box.h / 2)
     if (shared_width < MIN_SHARED_WIDTH_SHARE * min(box.w, other_box.w)
-            or row_offset > MAX_ROW_OFFSET_SHARE * min(box.h, other_box.h)):
+            or row_offset > MAX_ROW_OFFSET_SHARE * max(min(box.h, other_box.h), usual_height)):
         return False
     letters, other_letters = _to_letters(word), _to_letters(other_word)
     return (letters in other_letters or other_letters in letters
