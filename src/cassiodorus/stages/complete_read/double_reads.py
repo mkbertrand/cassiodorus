@@ -4,7 +4,8 @@ Beside a picture or a drop cap the areas of letters that are read alone overlap,
 that both areas have; the second reader finishes a line that a line of its own goes on with. Of two words at one place
 that read alike, the one in the longer line stays, or, of lines as long, the one in the higher box. Within a line, a
 word goes when it is an end of the one it stands on ("Dómine," and "e,"). Words that read differently are left alone:
-they may both be printed, in boxes that are wrong.
+they may both be printed, in boxes that are wrong. A word that was read again from the end of its print, because its box
+stops before it, is one word in the box of both (split_words.py).
 
 Nor is a line kept that was read out of the tops of another line's letters: its area was cut too low, and the ascenders,
 accents and dots in it read as "aefa" or ". . . r."."""
@@ -19,7 +20,8 @@ from statistics import median
 import cv2
 import numpy as np
 
-from cassiodorus.shared.model import TEXT_REGIONS, Book, Flag, Line, Page, Region, Word, find_enclosing_box
+from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Flag, Line, Page, Region, Word, find_enclosing_box
+from .split_words import find_split_words, to_letters
 
 MIN_SHARED_WIDTH_SHARE = 0.5  # share of the narrower word's width in the other, for them to be at one place...
 # ...and share of a row's height between their middles, at most. A row is as high as the lower of the two boxes, but not
@@ -41,13 +43,24 @@ def drop_double_reads(book: Book, root: Path) -> tuple[Book, dict[tuple[int, str
     pages, flags = [], []
     line_heirs: dict[tuple[int, str], str] = {}
     for page in book.pages:
-        doubled_words = _find_doubled_words(page) | _find_slivers(page, root)
-        if doubled_words:
-            page, page_heirs = _drop_words(page, doubled_words)
+        page, page_heirs, dropped_count = _clean_page(page, root)
+        if dropped_count:
             line_heirs.update(((page.index, line_id), heir_id) for line_id, heir_id in page_heirs.items())
-            flags.append(Flag(page.index, f"{len(doubled_words)} words read twice, kept once"))
+            flags.append(Flag(page.index, f"{dropped_count} words read twice, kept once"))
         pages.append(page)
     return replace(book, pages=pages), line_heirs, flags
+
+
+def _clean_page(page: Page, root: Path) -> tuple[Page, dict[str, str], int]:
+    """The page with each word once, which line has a lost line's words, and how many words went."""
+    doubled_words = _find_doubled_words(page) | _find_slivers(page, root)
+    page, line_heirs = _drop_words(page, doubled_words, {})
+    lines = _list_loose_lines(page)
+    split_words = find_split_words(lines, _measure_usual_height(lines) or 0)
+    page, later_heirs = _drop_words(page, {id(s.tail): s.head_line.id for s in split_words},
+                                    {id(s.head): s.box for s in split_words})
+    line_heirs = {line_id: later_heirs.get(heir_id, heir_id) for line_id, heir_id in line_heirs.items()}
+    return page, line_heirs | later_heirs, len(doubled_words) + len(split_words)
 
 
 def _find_doubled_words(page: Page) -> dict[int, str]:
@@ -56,7 +69,7 @@ def _find_doubled_words(page: Page) -> dict[int, str]:
     lines = _list_loose_lines(page)
     usual_height = _measure_usual_height(lines) or 0
     letter_counts = {id(line): sum(c.isalnum() for c in line.text) for line in lines}
-    rows = sorted(((word, line) for line in lines for word in line.words if _to_letters(word)),
+    rows = sorted(((word, line) for line in lines for word in line.words if to_letters(word)),
                   key=lambda entry: entry[0].box.y)
     doubled_words: dict[int, str] = {}
     for entry_idx, (word, line) in enumerate(rows):
@@ -67,8 +80,8 @@ def _find_doubled_words(page: Page) -> dict[int, str]:
                 continue
             if other_line is line:
                 piece, whole = sorted((word, other_word), key=lambda w: (len(w.text), w.confidence))
-                if id(whole) not in doubled_words and (_to_letters(whole).startswith(_to_letters(piece))
-                                                       or _to_letters(whole).endswith(_to_letters(piece))):
+                if id(whole) not in doubled_words and (to_letters(whole).startswith(to_letters(piece))
+                                                       or to_letters(whole).endswith(to_letters(piece))):
                     doubled_words[id(piece)] = line.id
                 continue
             (shorter_line, lost_word), (longer_line, kept_word) = sorted(
@@ -121,14 +134,16 @@ def _has_ink_of_taller_letters(line: Line, labels: np.ndarray, piece_inks: np.nd
     return bool(inks.sum()) and inks[is_cut].sum() >= MIN_SLIVER_INK_SHARE * inks.sum()
 
 
-def _drop_words(page: Page, doubled_words: dict[int, str]) -> tuple[Page, dict[str, str]]:
-    """The page without these words, nor lines and blocks that had no others; the lines that have a lost line's."""
+def _drop_words(page: Page, doubled_words: dict[int, str], new_boxes: dict[int, Box]) -> tuple[Page, dict[str, str]]:
+    """The page without these words, nor lines and blocks that had no others, and with these boxes of words, by their
+    identity; the lines that have a lost line's."""
     regions, line_heirs = [], {}
     for region in page.regions:
         lines = []
         for line in region.lines:
-            words = [word for word in line.words if id(word) not in doubled_words]
-            if len(words) == len(line.words):
+            words = [_stretch_word(word, new_boxes[id(word)]) if id(word) in new_boxes else word
+                     for word in line.words if id(word) not in doubled_words]
+            if words == line.words:
                 lines.append(line)
             elif words:
                 lines.append(replace(line, words=words, box=find_enclosing_box([word.box for word in words])))
@@ -137,6 +152,15 @@ def _drop_words(page: Page, doubled_words: dict[int, str]) -> tuple[Page, dict[s
         if lines or not region.lines:
             regions.append(replace(region, lines=lines))
     return replace(page, regions=regions), line_heirs
+
+
+def _stretch_word(word: Word, box: Box) -> Word:
+    """A word in another box, its letters moved apart as much as the box is wider and as high as it."""
+    stretch = box.w / max(word.box.w, 1)
+    edges = [(box.x + round((g.box.x - word.box.x) * stretch), box.x + round((g.box.right - word.box.x) * stretch))
+             for g in word.glyphs]
+    return replace(word, box=box, glyphs=[replace(glyph, box=Box(left, box.y, right - left, box.h))
+                                          for glyph, (left, right) in zip(word.glyphs, edges)])
 
 
 def _list_loose_lines(page: Page) -> list[Line]:
@@ -164,7 +188,7 @@ def _is_read_twice(word: Word, other_word: Word, usual_height: float) -> bool:
     if (shared_width < MIN_SHARED_WIDTH_SHARE * min(box.w, other_box.w)
             or row_offset > MAX_ROW_OFFSET_SHARE * max(min(box.h, other_box.h), usual_height)):
         return False
-    letters, other_letters = _to_letters(word), _to_letters(other_word)
+    letters, other_letters = to_letters(word), to_letters(other_word)
     return (letters in other_letters or other_letters in letters
             or difflib.SequenceMatcher(None, letters, other_letters,
                                        autojunk=False).ratio() >= MIN_ALIKE_LETTER_SHARE)
@@ -175,7 +199,3 @@ def _measure_shared_area(word: Word, other_word: Word) -> int:
     width = min(box.right, other_box.right) - max(box.x, other_box.x)
     height = min(box.bottom, other_box.bottom) - max(box.y, other_box.y)
     return width * height if width > 0 and height > 0 else 0
-
-
-def _to_letters(word: Word) -> str:
-    return "".join(c for c in word.text.casefold() if c.isalnum())

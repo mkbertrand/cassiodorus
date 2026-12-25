@@ -77,6 +77,10 @@ A row counts as no lower than the page's usual line, for a word's box may be a s
 Such a word's own print then counts as left over and is read again as a word, so the check runs a second time after
 [print that is left over](#print-that-nothing-holds-complete_readunclaimed_printpy-on-by-default) has been read.
 Within a line, a word goes when it is the head or the tail of the one it stands on ("Dómine," and "e,"; "R" and "R.").
+A word whose box stops early is joined with the rest of its print, which was read again as a word of its own
+(`split_words.py`: "deleátur. eátur.", or a running head "Festa Festa"). The first box is at most 0.7 of the width its
+letters should have, by the width of the letters around it, and both boxes together have 0.8 to 1.3 of it. In the Missale
+that joins 12 words, all rightly; "(Allel., allel.)", printed so, is 1.37 times as wide as one word.
 So does a line that was read out of the tops of another line's letters: its area was cut too low, and the ascenders, accents
 and dots in it read as "aefa" or ". . . r.", which were printed over the line itself. At least 0.3 of its words' area lies in
 that line's words, and it is at most 0.3 times as high as the page's usual line, or half its ink belongs to letters
