@@ -129,12 +129,13 @@ def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:
     if is_fraktur and text == "-":
         piece_count = 2  # its hyphen is a double stroke
     mark_count, mark_foot = _find_marks(text)
+    plain_text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
     mean = shape.mean.copy()
     # what the prints show between a letter's parts: one drawn anew is all ink or paper, and shows nothing there
     shown = mean if shape.sharpened is None else np.maximum(mean, shape.sharpened)
     reachable = shape.own_area > 0 if shape.own_area is not None else np.ones(bitmap.shape, bool)
     has_loose_strokes = is_fraktur and text[:1].isupper()
-    has_changed = text[:1] in OVERHANGING_LETTERS and _drop_neighbors_under_overhang(mean, bitmap)
+    has_changed = plain_text in OVERHANGING_LETTERS and _drop_neighbors_under_overhang(mean, bitmap)
     for max_dropped_area, min_darkness in (
             (MAX_NOISE_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX, MIN_SPECK_JOIN_DARKNESS),
             (MAX_SPECK_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX, MIN_JOIN_DARKNESS)):
@@ -146,7 +147,6 @@ def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:
         max_dropped_area = MAX_LOOSE_PART_SHARE * np.count_nonzero(bitmap)
         has_changed |= _drop_parts(mean, bitmap, piece_count, max_dropped_area, mark_count, mark_foot)
     if not is_fraktur:
-        plain_text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
         bowl_range = BOWL_RANGES_X_HEIGHTS.get(plain_text, (-1.0, 2.0))
         while _close_bowl(mean, shown, bitmap, count_closed_holes(text), bowl_range):
             has_changed = True
@@ -208,7 +208,8 @@ def _drop_parts(mean: np.ndarray, bitmap: np.ndarray, piece_count: int, max_area
 
 def _drop_neighbors_under_overhang(mean: np.ndarray, bitmap: np.ndarray) -> bool:
     """Take out what stands loose beside the foot of a letter that hangs over its neighbours: their ink, which its
-    prints have in common when the same few letters always follow it (the round ones after an "f")."""
+    prints have in common when the same few letters always follow it (the round ones after an "f"). Not for ligatures:
+    the "i" of an "ffi" may stand loose there."""
     _, labels, stats, _ = cv2.connectedComponentsWithStats(bitmap, connectivity=8)
     letter_idx = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
     top_row = int(compute_baseline_row() - MAX_NEIGHBOR_TOP_X_HEIGHTS * CANVAS_XHEIGHT_PX)

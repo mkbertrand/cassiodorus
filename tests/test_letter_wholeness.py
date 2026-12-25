@@ -133,6 +133,13 @@ class MendedLetterTest(unittest.TestCase):
             bitmap, changed_count = _mend("l", _draw(((0, 0), (0, 95), 60, 1.0)))
         self.assertEqual((_count(bitmap), changed_count), ((1, 0), 1))
 
+    def test_what_stands_loose_under_an_overhang_is_a_neighbor_but_not_in_a_ligature(self):
+        letter = ((-30, 0), (-30, 130), 16, 1.0), ((-30, 130), (30, 130), 14, 1.0)
+        loose_stem = (20, 0), (20, 80), 14, 1.0
+        for label, expected_count in (("f", 1), ("ſ", 1), ("Ť", 1), ("fi", 2), ("ffi", 2)):
+            with self.subTest(label):
+                self.assertEqual(_count(_mend(label, _draw(*letter, loose_stem))[0]), (expected_count, 0))
+
     def test_capitals_of_fraktur_may_have_loose_strokes(self):
         mean = _draw(LEFT_STEM, RIGHT_STEM, ((-30, 80), (30, 80), 14, 0.4))
         self.assertEqual([_count(_mend(label, mean, is_fraktur=True)[0])[0] for label in "Nn"], [2, 1])
