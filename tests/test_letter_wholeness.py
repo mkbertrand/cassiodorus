@@ -1,10 +1,12 @@
 """Whole letters (font_loop/letter_wholeness.py): pieces and holes, and what mends them."""
 
 import unittest
+from unittest import mock
 
 import cv2
 import numpy as np
 
+from cassiodorus.stages.font_loop import letter_wholeness
 from cassiodorus.stages.font_loop.average_shapes import (
     ALTERNATE_SUFFIX, compute_baseline_row, _compute_canvas_size, _Shape
 )
@@ -122,6 +124,15 @@ class MendedLetterTest(unittest.TestCase):
         mean[BASELINE_ROW - 70:BASELINE_ROW - 40, MIDDLE - 10:MIDDLE + 10] = 0
         self.assertEqual(_count(_mend("l", mean)[0])[1], 1)  # too large for a crack
 
+    def test_a_stroke_that_closes_a_bowl_leaves_no_cracks(self):
+        def close_bowl(mean, shown, bitmap, *_):
+            mean[BASELINE_ROW - 50, MIDDLE] = bitmap[BASELINE_ROW - 50, MIDDLE] = 0  # where it does not quite fit
+            return False
+
+        with mock.patch.object(letter_wholeness, "_close_bowl", close_bowl):
+            bitmap, changed_count = _mend("l", _draw(((0, 0), (0, 95), 60, 1.0)))
+        self.assertEqual((_count(bitmap), changed_count), ((1, 0), 1))
+
     def test_capitals_of_fraktur_may_have_loose_strokes(self):
         mean = _draw(LEFT_STEM, RIGHT_STEM, ((-30, 80), (30, 80), 14, 0.4))
         self.assertEqual([_count(_mend(label, mean, is_fraktur=True)[0])[0] for label in "Nn"], [2, 1])
@@ -142,6 +153,54 @@ class MendedLetterTest(unittest.TestCase):
     def test_a_hook_broken_off_stays(self):
         bitmap, _ = _mend("f", _draw(((0, 0), (0, 110), 16, 1.0), ((30, 125), (45, 125), 16, 1.0)))
         self.assertEqual(_count(bitmap)[0], 2)
+
+
+class RedrawnLetterTest(unittest.TestCase):
+    """Letters that a network drew anew, all ink or paper, and what their prints show."""
+
+    HAIRLINE = (-30, 80), (30, 80), 14, 0.4
+    THIN_STEMS = ((-30, 0), (-30, 95), 8, 1.0), ((30, 0), (30, 95), 8, 1.0)
+
+    def _mend(self, label: str, redrawn: np.ndarray, sharpened: np.ndarray) -> tuple[_Shape, int]:
+        shapes = {label: _Shape(label, redrawn, 10, (MIDDLE - 60, MIDDLE + 60), sharpened=sharpened)}
+        changed_count = mend_letters(shapes)
+        self.assertIsNone(shapes[label].sharpened)
+        return shapes[label], changed_count
+
+    def _is_ink(self, shape: _Shape, x: int, y: int) -> bool:
+        return bool(_extract_glyph_bitmap(shape)[BASELINE_ROW - y, MIDDLE + x])
+
+    def test_its_parts_are_joined_where_the_prints_show_a_stroke(self):
+        shape, changed_count = self._mend("n", _draw(*self.THIN_STEMS), _draw(LEFT_STEM, RIGHT_STEM, self.HAIRLINE))
+        self.assertEqual((_count(_extract_glyph_bitmap(shape)), changed_count), ((1, 0), 1))
+        self.assertEqual([self._is_ink(shape, x, 40) for x in (-30, -37)], [True, False])
+        across = _extract_glyph_bitmap(shape)[:, MIDDLE].sum()  # 14 pixels of 0.4 are 5.6 black ones
+        self.assertTrue(4 <= across <= 8, across)
+
+    def test_its_bowl_is_closed_where_the_prints_show_a_stroke(self):
+        foot = (-30, 10), (30, 10), 8, 1.0
+        shape, _ = self._mend("o", _draw(*self.THIN_STEMS, foot), _draw(LEFT_STEM, RIGHT_STEM, foot, self.HAIRLINE))
+        self.assertEqual(_count(_extract_glyph_bitmap(shape)), (1, 1))
+        self.assertFalse(self._is_ink(shape, -37, 40))
+
+    def test_the_prints_letter_takes_its_place_where_it_has_fewer_faults(self):
+        bars = [((-30, y), (30, y), 8, 1.0) for y in (10, 80)]  # at the feet of the redrawn "n", which has run together
+        shape, changed_count = self._mend("n", _draw(*self.THIN_STEMS, *bars), _draw(LEFT_STEM, RIGHT_STEM, bars[1]))
+        self.assertEqual((_count(_extract_glyph_bitmap(shape)), changed_count), ((1, 0), 0))
+        self.assertTrue(self._is_ink(shape, -37, 40))
+        blob, block = ((0, 150), (0, 150), 40, 1.0), ((0, 0), (0, 95), 70, 1.0)
+        for label, redrawn, printed, expected, expected_change in (
+                ("n", (*self.THIN_STEMS, bars[1], blob), (bars[1],), (1, 0), 0),  # ink of the row above
+                ("o", (block,), tuple(bars), (1, 1), 0),  # its eye has run in
+                ("n", (*self.THIN_STEMS, *bars), (self.HAIRLINE,), (1, 0), 1)):  # its prints' letter is mended too
+            shape, changed_count = self._mend(label, _draw(*redrawn), _draw(LEFT_STEM, RIGHT_STEM, *printed))
+            self.assertEqual((_count(_extract_glyph_bitmap(shape)), changed_count), (expected, expected_change))
+
+    def test_a_letter_as_good_stays_as_it_was_drawn(self):
+        bars = [((-30, y), (30, y), 8, 1.0) for y in (10, 80)]
+        for label, strokes in (("n", (bars[1],)), ("n", tuple(bars)), ("✠", ())):  # right, as wrong, not known
+            shape, _ = self._mend(label, _draw(*self.THIN_STEMS, *strokes), _draw(LEFT_STEM, RIGHT_STEM, *strokes))
+            self.assertFalse(self._is_ink(shape, -37, 40), label)
 
 
 class SecondShapeTest(unittest.TestCase):

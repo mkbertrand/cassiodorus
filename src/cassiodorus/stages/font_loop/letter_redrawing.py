@@ -9,7 +9,8 @@ What it draws is a guess, so three rules bind it. Sharp averages are left alone 
 than sharpening. How heavy a font's letters are, their averages tell and not the network: all its edges are moved out or
 in by the one distance at which the letters, blurred again, explain their averages best. And a letter is only taken if
 it explains its average about as well as the sharpened letter does; otherwise that one stays. The rules need no truth to
-compare with, so they hold on real pages as on simulated ones.
+compare with, so they hold on real pages as on simulated ones. The sharpened letter is kept beside the redrawn one until
+its pieces and holes are checked (letter_wholeness.py).
 """
 
 from __future__ import annotations
@@ -78,8 +79,8 @@ def redraw_letters(letters: dict[str, AveragedLetter], blur: float, solid_ink: f
                    network: LetterNetwork) -> dict[str, np.ndarray]:
     """The letters of a font that are better drawn anew, as ink from 0 to 1 on the font builder's canvas.
 
-    `blur` and `solid_ink` are the averages' (shape_sharpening.py), in pixels and in darkness. Punctuation is left alone:
-    the network draws a long dash as two or three."""
+    `blur` and `solid_ink` are the averages' (shape_sharpening.py), in pixels and in darkness. Punctuation is left
+    alone: the network draws a long dash as two or three."""
     letters = {key: letter for key, letter in letters.items() if any(character.isalnum() for character in key)}
     ink_blur = blur * solid_ink / CANVAS_REDUCTION_FACTOR  # as wide as it is for ink that is solid at 1
     drawings = {key: _draw_letter(letter, ink_blur, solid_ink, network) for key, letter in letters.items()}

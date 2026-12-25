@@ -57,7 +57,10 @@ One font per style, from every glyph the readers and the clusterer labelled with
    - all letters of a font are made wider or thinner by one amount, the one with which, blurred again, they come nearest
      to their means. Matching the weight of the sharpened letters instead made true letters worse: those are a little
      thin themselves;
-   - a letter that explains its mean worse than the sharpened one does (more than 1.3 times its misfit) is not taken.
+   - a letter that explains its mean worse than the sharpened one does (more than 1.3 times its misfit) is not taken;
+   - when letters are made whole, parts of a redrawn letter are joined, and its bowl closed, by what the sharpened letter
+     shows in between, since the network draws ink or paper and no gray. If it still has more pieces or holes too many or
+     too few than the sharpened letter, that one is taken: an "r" had lost its arm, an "x" had its serifs run together.
 
    Beside a letter's cut, and up to 4 reduced pixels inside it, ink counts as the letter's only where three quarters of
    its prints have it: in heavy type the mean of the letters that stand there left slivers at the cut. Half of the

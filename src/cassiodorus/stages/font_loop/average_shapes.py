@@ -56,8 +56,8 @@ LINE_MARGIN_X_HEIGHTS = 0.05  # x-heights beyond its line's box a print's ink is
 MIN_PRINTS_FOR_PROCESSES = 100_000  # prints from which worker processes, slow to start, beat threads
 MIN_PRINTS_FOR_KNOWN_SHAPE = 8  # prints that agree, for a letter's shape to be sure enough to know a misread print by
 MAX_PRINTS_FOR_MISREAD_CHECK = 60  # prints a letter has at most for them to be looked at that way
-MIN_KNOWN_TALL_LETTERS = 3  # letters with sure shapes, capitals or with ascenders, that tell how high a font's letters are
-MAX_TALL_LETTER_RATIO = 1.25  # height of a capital, figure or letter with an ascender to the usual one of those, at most
+MIN_KNOWN_TALL_LETTERS = 3  # letters with sure shapes, capitals or with ascenders, that tell how high they are
+MAX_TALL_LETTER_RATIO = 1.25  # height of a capital, figure or letter with an ascender to their usual one, at most
 # correlation another letter's shape may fit a print worse by, and still be what it shows
 OTHER_LETTER_SCORE_TOLERANCE = 0.01
 SHARPENED_MARGIN_PX = 50  # canvas pixels beside a letter's cut that are sharpened with it: as far as it may reach over
@@ -122,6 +122,7 @@ class _Shape:
     margin: float = CUT_MARGIN_X_HEIGHTS  # x-heights beyond the cut that its pieces may stand in
     level: float = 0.5  # darkness the mean is cut at: half, once its blur is taken out
     own_area: np.ndarray | None = None  # where ink can be the letter's own, and no neighbour's; None: anywhere
+    sharpened: np.ndarray | None = None  # the mean without its blur, of a letter that was drawn anew; else None
 
     def to_canvas_u(self, units: float) -> float:
         return units * CANVAS_EM_PX / UNITS_PER_EM + _compute_canvas_size()[0] / 2
@@ -315,7 +316,7 @@ def _redraw_shapes(shapes: dict[str, _Shape], means: dict[str, np.ndarray], used
         letters[key] = AveragedLetter(average, shape.mean, shape.cut, shape.prints, xheight)
     redrawn = redraw_letters(letters, blur, solid_ink, letter_network)
     for key, image in redrawn.items():
-        shapes[key].mean = image
+        shapes[key].sharpened, shapes[key].mean = shapes[key].mean, image
     log.info("font loop: %d of %d letters redrawn", len(redrawn), len(shapes))
 
 
@@ -492,7 +493,8 @@ def _find_all_agreements(prints: dict[str, list[_Print]], crops: dict[str, np.nd
              if known_letters else MIN_MAX_SCORE_BAR[0])
     has_descending_h = "h" in known_letters and _measure_top_and_foot(*known_letters["h"][:2])[1] < -0.15
     tall_tops = [_measure_top_and_foot(*known[:2])[0] for label, known in known_letters.items() if _is_tall(label)]
-    max_top = MAX_TALL_LETTER_RATIO * float(np.median(tall_tops)) if len(tall_tops) >= MIN_KNOWN_TALL_LETTERS else np.inf
+    max_top = (MAX_TALL_LETTER_RATIO * float(np.median(tall_tops)) if len(tall_tops) >= MIN_KNOWN_TALL_LETTERS
+               else np.inf)
     for label, label_prints in prints.items():
         if label in known_letters or len(label) > 1 and label in agreements:
             continue

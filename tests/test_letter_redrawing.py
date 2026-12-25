@@ -184,6 +184,7 @@ class ShapeRedrawingTest(unittest.TestCase):
                                       prints, BLUR, 1.0, network)
         self.assertGreater(share_ink(shapes["l"].mean, truth), 0.9)
         self.assertGreater(share_ink(shapes["l.alt"].mean, truth), 0.9)
+        np.testing.assert_array_equal(shapes["l"].sharpened, sharpened)  # which says where its parts may be joined
         self.assertAlmostEqual(float(shown[0][3, 0, 0]), 14.0 / 30, places=5)
         self.assertEqual(float(shown[0][0, :, :30].max()), 0.0)
 

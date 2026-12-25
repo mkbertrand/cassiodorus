@@ -13,6 +13,9 @@ signs, so more pieces are a fault, and the mean itself tells how to mend it:
 - a bowl that is open ("p" joined to its stem above, but not below) is closed where a hole shows when the mean is cut at
   a lower darkness, if the letter is one that always has it.
 
+A letter that a network drew anew (letter_redrawing.py) is all ink or paper, so what its prints show in between is taken
+from the sharpened letter, and where that one has fewer faults in the end, it is the letter.
+
 Capitals of Fraktur are made of strokes that stand apart in some designs, and are only rid of specks.
 """
 
@@ -61,8 +64,19 @@ Pixel = tuple[int, int]  # row, column
 
 
 def mend_letters(shapes: dict[str, _Shape], is_fraktur: bool = False) -> int:
-    """Mend the means of a font's letters before they are traced; how many were changed."""
-    return sum(_mend_letter(shape, is_fraktur) for shape in shapes.values())
+    """Mend the means of a font's letters before they are traced; how many were changed. A letter that was drawn anew
+    (letter_redrawing.py) and has more faults even so than the one its prints give becomes that one."""
+    mended_count = 0
+    for label, shape in shapes.items():
+        has_changed = _mend_letter(shape, is_fraktur)
+        if shape.sharpened is not None:
+            printed_shape = replace(shape, mean=shape.sharpened, sharpened=None)
+            is_mended = _mend_letter(printed_shape, is_fraktur)
+            if _count_faults(shape) > _count_faults(printed_shape):
+                shapes[label], has_changed = printed_shape, is_mended
+            shape.sharpened = None  # not kept: a book has many fonts
+        mended_count += has_changed
+    return mended_count
 
 
 def merge_incomplete_shapes(shapes: dict[str, _Shape]) -> list[str]:
@@ -116,6 +130,8 @@ def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:
         piece_count = 2  # its hyphen is a double stroke
     mark_count, mark_foot = _find_marks(text)
     mean = shape.mean.copy()
+    # what the prints show between a letter's parts: one drawn anew is all ink or paper, and shows nothing there
+    shown = mean if shape.sharpened is None else np.maximum(mean, shape.sharpened)
     reachable = shape.own_area > 0 if shape.own_area is not None else np.ones(bitmap.shape, bool)
     has_loose_strokes = is_fraktur and text[:1].isupper()
     has_changed = text[:1] in OVERHANGING_LETTERS and _drop_neighbors_under_overhang(mean, bitmap)
@@ -124,21 +140,32 @@ def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:
             (MAX_SPECK_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX, MIN_JOIN_DARKNESS)):
         has_changed |= _drop_parts(mean, bitmap, piece_count, max_dropped_area, mark_count, mark_foot)
         while (not has_loose_strokes
-               and _join_darkest_gap(mean, bitmap, piece_count, reachable, mark_foot, min_darkness)):
+               and _join_darkest_gap(mean, shown, bitmap, piece_count, reachable, mark_foot, min_darkness)):
             has_changed = True
     if not has_loose_strokes:
         max_dropped_area = MAX_LOOSE_PART_SHARE * np.count_nonzero(bitmap)
         has_changed |= _drop_parts(mean, bitmap, piece_count, max_dropped_area, mark_count, mark_foot)
-    has_changed |= _fill_cracks(mean, bitmap, count_expected_holes(text))
     if not is_fraktur:
         plain_text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
         bowl_range = BOWL_RANGES_X_HEIGHTS.get(plain_text, (-1.0, 2.0))
-        while _close_bowl(mean, bitmap, count_closed_holes(text), bowl_range):
+        while _close_bowl(mean, shown, bitmap, count_closed_holes(text), bowl_range):
             has_changed = True
+    has_changed |= _fill_cracks(mean, bitmap, count_expected_holes(text))  # last: a stroke drawn in may leave some
     if has_changed:
         mean[(mean >= shape.level) & (bitmap == 0)] = 0  # else a neighbour's ink could pass for a part of it now
         shape.mean = mean
     return has_changed
+
+
+def _count_faults(shape: _Shape) -> int:
+    """How many pieces and holes a letter has too many or too few."""
+    text = _spell_label(shape.label)
+    expected_count = count_expected_pieces(text)
+    if expected_count is None:
+        return 0
+    hole_count = len(_label_paper(_extract_glyph_bitmap(shape))[1])
+    return (abs(_count_pieces(shape) - expected_count) + max(count_closed_holes(text) - hole_count, 0)
+            + max(hole_count - count_expected_holes(text), 0))
 
 
 def _count_pieces(shape: _Shape) -> int:
@@ -203,46 +230,47 @@ def _take_out(mean: np.ndarray, bitmap: np.ndarray, is_dropped: np.ndarray) -> N
     mean[(cv2.dilate(is_dropped.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & (bitmap == 0)] = 0
 
 
-def _join_darkest_gap(mean: np.ndarray, bitmap: np.ndarray, piece_count: int, reachable: np.ndarray,
-                      mark_foot: int, min_darkness: float) -> bool:
-    """Join the two parts with the darkest path between them, if there are too many parts and it is dark enough. Parts
-    that end above the row `mark_foot` are accents, or dots, and are joined to nothing."""
+def _join_darkest_gap(mean: np.ndarray, shown: np.ndarray, bitmap: np.ndarray, piece_count: int,
+                      reachable: np.ndarray, mark_foot: int, min_darkness: float) -> bool:
+    """Join the two parts with the darkest path between them, if there are too many parts and it is dark enough in what
+    the prints show. Parts that end above the row `mark_foot` are accents, or dots, and are joined to nothing."""
     label_count, labels, stats, _ = cv2.connectedComponentsWithStats(bitmap, connectivity=8)
     if label_count - 1 <= piece_count:
         return False
     is_mark = stats[:, cv2.CC_STAT_TOP] + stats[:, cv2.CC_STAT_HEIGHT] <= mark_foot
     is_mark[0] = False
     reachable = reachable & ~is_mark[labels]
-    paths = [_find_darkest_path(mean, labels, part_idx, reachable) for part_idx in range(1, label_count)
+    paths = [_find_darkest_path(shown, labels, part_idx, reachable) for part_idx in range(1, label_count)
              if not is_mark[part_idx]]
     darkness, path = max(paths, key=lambda darkness_and_path: darkness_and_path[0], default=(0.0, []))
     if not path or darkness < min_darkness:
         return False
-    _add_join(mean, bitmap, labels, path)
+    _add_join(mean, shown, bitmap, labels, path)
     return True
 
 
-def _close_bowl(mean: np.ndarray, bitmap: np.ndarray, hole_count: int, bowl_range: tuple[float, float]) -> bool:
-    """Close the darkest gap in a bowl, if the letter has fewer holes than it always has. `bowl_range`: the x-heights
-    above the baseline between which its hole lies."""
+def _close_bowl(mean: np.ndarray, shown: np.ndarray, bitmap: np.ndarray, hole_count: int,
+                bowl_range: tuple[float, float]) -> bool:
+    """Close the darkest gap in a bowl, if the letter has fewer holes than it always has. `shown`: what the prints show;
+    `bowl_range`: the x-heights above the baseline between which its hole lies."""
     if len(_find_holes(bitmap)) >= hole_count:
         return False
     outside = _find_outside(bitmap)
     ink_distance = cv2.distanceTransform(1 - bitmap, cv2.DIST_L2, 5)
     bottom_row, top_row = (compute_baseline_row() - x_heights * CANVAS_XHEIGHT_PX for x_heights in bowl_range)
     for darkness in CLOSING_DARKNESS_STEPS:
-        for hole in _find_holes(((mean >= darkness) | (bitmap > 0)).astype(np.uint8)):
+        for hole in _find_holes(((shown >= darkness) | (bitmap > 0)).astype(np.uint8)):
             hole_rows = np.nonzero(hole.any(axis=1))[0]
             if not outside[hole].any() or hole_rows[0] < top_row or hole_rows[-1] > bottom_row:
                 continue  # it is closed already, or no hole of this letter
             rim = (cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~hole
             ends = _find_opening_ends(rim, ink_distance, bitmap)
             reachable = ~hole & ((bitmap == 0) | (ends > 0))
-            paths = [_find_darkest_path(mean, ends, end_idx, reachable) for end_idx in range(1, ends.max() + 1)]
+            paths = [_find_darkest_path(shown, ends, end_idx, reachable) for end_idx in range(1, ends.max() + 1)]
             for _, path in sorted(paths, key=lambda darkness_and_path: -darkness_and_path[0]):
                 closed_mean, closed_bitmap = mean.copy(), bitmap.copy()
                 if path:
-                    _add_join(closed_mean, closed_bitmap, ends, path)
+                    _add_join(closed_mean, shown, closed_bitmap, ends, path)
                     if len(_find_holes(closed_bitmap)) > len(_find_holes(bitmap)):
                         mean[:], bitmap[:] = closed_mean, closed_bitmap
                         return True
@@ -264,9 +292,9 @@ def _find_opening_ends(rim: np.ndarray, ink_distance: np.ndarray, bitmap: np.nda
     return ends
 
 
-def _add_join(mean: np.ndarray, bitmap: np.ndarray, labels: np.ndarray, path: list[Pixel]) -> None:
-    """Draw a stroke along the path into the mean and the bitmap."""
-    join = _draw_join(path, _measure_join_width(mean, labels, path), mean.shape)
+def _add_join(mean: np.ndarray, shown: np.ndarray, bitmap: np.ndarray, labels: np.ndarray, path: list[Pixel]) -> None:
+    """Draw a stroke along the path into the mean and the bitmap, as wide as the ink that the prints show there."""
+    join = _draw_join(path, _measure_join_width(shown, labels, path), mean.shape)
     np.maximum(mean, join, out=mean)
     bitmap[join >= 0.5] = 1
     for row, column in path:

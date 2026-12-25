@@ -54,6 +54,11 @@ class SimulateTest(unittest.TestCase):
         self.assertGreater(found["letters"], 15)
         self.assertGreater(found["iou"], 0.9)
 
+    def test_whole_letters_are_those_of_the_type_not_of_its_thin_print(self):
+        with tempfile.TemporaryDirectory() as folder:
+            made = simulate([Cut(ROMAN)], TEXT, Grade(letters=150, spread=-0.05), 1, Path(folder))
+            self.assertEqual({s.label: s.whole for s in score_letters(made, ROMAN) if s.whole < 1}, {})
+
     def test_two_cuts_are_set_in_their_shares(self):
         with tempfile.TemporaryDirectory() as folder:
             made = simulate([Cut(ROMAN, 0.7), Cut(BOLD, 0.3, 0.8)], TEXT, Grade(letters=1500), 1, Path(folder))

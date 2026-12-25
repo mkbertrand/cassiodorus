@@ -139,7 +139,7 @@ class LetterScore:
     iou: float  # ink shared by what is set and what was printed: the mean over its prints
     rough: float  # x-heights between the two outlines once the even difference in weight is taken away
     weight: float  # x-heights our outline lies outside the true one
-    whole: float  # share of its prints set with as many pieces of ink and of paper as the true letter
+    whole: float  # share of its prints set with as many pieces of ink and of paper as it has in the type
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -268,9 +268,10 @@ def score_letters(simulated: SimulatedBook, font: Path, min_prints: int = 1) -> 
             char = (variant and to_alternate_character(label)) or label
             size = round(float(np.median(sizes)) * DRAWN_PX_PER_X_HEIGHT, 1)
             true_mask = draw_true_letter(simulated.cuts[cut_idx].font, label, size, simulated.grade.spread)
+            type_mask = _draw_letter(_load_sized_font(simulated.cuts[cut_idx].font, size).image_font, label) >= 0.5
             our_mask = _draw_letter(our_font, char) >= 0.5 if ord(char) in cmap else np.zeros((1, 1), bool)
             part_scores.append((len(sizes), *match_letters(our_mask, true_mask),
-                                float(_count_pieces(our_mask) == _count_pieces(true_mask))))
+                                float(_count_pieces(our_mask) == _count_pieces(type_mask))))
         score_table = np.array(part_scores)
         iou, rough, weight, whole = np.average(score_table[:, 1:], axis=0, weights=score_table[:, 0])
         scores.append(LetterScore(label, count, float(iou), float(rough), float(weight), float(whole)))
