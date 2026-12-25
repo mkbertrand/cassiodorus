@@ -16,7 +16,8 @@ from cassiodorus.shared.model import (Book, Box, Cell, Glyph, Initial, Line, Pag
                                       Table, Word, build_book_from_dict, convert_book_to_dict)
 from cassiodorus.shared.model.ink_claims import find_crowded_words, find_page_pieces, list_text_words
 from cassiodorus.stages.emit.ink_check import check_ink
-from cassiodorus.stages.complete_read.unclaimed_print import claim_leftovers, flag_leftovers
+from cassiodorus.stages.complete_read.unclaimed_print import (_drop_letters_of_neighbors, claim_leftovers,
+                                                               flag_leftovers)
 from cassiodorus.stages.first_read.reader_routing import Router
 
 W, H, ROW = 1000, 1000, 60  # the page, and the distance between its lines, in pixels
@@ -174,6 +175,31 @@ class LeftoversTest(unittest.TestCase):
         self.assertEqual(_texts(got)[4], "lorem ipsum dolor amet")
         self.assertEqual((done.words, done.boxes, got.regions[0].lines[4].words[1].box.x), (0, 1, 300))
         self._all_held(drawn, got)
+
+    def test_letters_of_the_words_beside_it_are_not_read_into_a_word(self):
+        """"beáti Paulíni, confessóris", tightly set, was made "beáti iPaulíni,c confessóris"."""
+        for start_x, text in ((280, "mipsumd"), (300, "ipsumd"), (280, "mipsum")):
+            with self.subTest(text):
+                drawn = _Page(self, ROWS)
+                drawn.lines[4].words = [_word("lorem", 200, 4), _word("psum", 320, 4), _word("dolor", 400, 4)]
+                drawn.image[50 + ROW * 4:80 + ROW * 4] = 250
+                drawn.letters("loremipsumdolor", 200, 4)
+                got, done = drawn.claim(Reader({4: [_word(text, start_x, 4, 0.9)]}))
+                self.assertEqual(_texts(got)[4], "lorem ipsum dolor")
+                self.assertEqual(done.words, 1)
+                self.assertEqual(got.regions[0].lines[4].words[1].box, Box(300, 290, 96, 30))
+                self._all_held(drawn, got)
+
+    def test_only_a_neighbors_own_letters_on_its_own_print_are_dropped(self):
+        before, after = _word("lorem", 200, 4), _word("dolor", 400, 4)
+        long_before = replace_box(before, Box(200, 290, 118, 30))
+        long_after = replace_box(after, Box(380, 290, 116, 30))
+        for case, new_word, neighbor in (("the box before is too long", _word("ipsum", 300, 4), long_before),
+                                         ("the box after is too long", _word("ipsum", 300, 4), long_after),
+                                         ("begins with the same letter", _word("mipsu", 300, 4), before),
+                                         ("ends with the same letter", _word("psumd", 300, 4), after)):
+            with self.subTest(case):
+                self.assertEqual(_drop_letters_of_neighbors([new_word], [neighbor]), [new_word])
 
     def test_a_word_stretched_over_others_is_read_again(self):
         drawn = _Page(self, ROWS)

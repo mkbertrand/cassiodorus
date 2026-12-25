@@ -310,6 +310,9 @@ def _read_stretches(page: Page, pieces: InkPieces, stretches: list[_Stretch], gr
         if len(covered_pieces) < MIN_ROW_OVERLAP_SHARE * len(stretch.pieces):
             new_words = []
         old_words = _find_replaced_words(stretch, near_words, new_words)
+        if stretch.line is not None:
+            new_words = _drop_letters_of_neighbors(new_words, [w for w in stretch.line.words
+                                                               if not any(w is o for o in old_words)])
         is_better = bool(old_words) and _is_better_reading(new_words, old_words, len(stretch.pieces))
         if stretch.has_words_over and not is_better and _is_another_line(new_words, near_words):
             stretch.line, near_words = None, []  # the words over it are another row's
@@ -382,6 +385,28 @@ def _find_replaced_words(stretch: _Stretch, near_words: list[Word], new_words: l
         if overlap_width >= MIN_ROW_OVERLAP_SHARE * word.box.w and word is not stretch.crowded:
             replaced_words.append(word)
     return sorted(replaced_words, key=lambda w: w.box.x)
+
+
+def _drop_letters_of_neighbors(new_words: list[Word], neighbors: list[Word]) -> list[Word]:
+    """The new words without the letters at their ends that a neighbor has already, on the same print: where words stand
+    close together, the last letter of one and the first of the next were read along with the word between them."""
+    trimmed_words = []
+    for word in new_words:
+        glyphs = word.glyphs if "".join(g.text for g in word.glyphs) == word.text else []
+        start, end = 0, len(glyphs)
+        for neighbor in neighbors:
+            is_shared = [neighbor.box.x <= g.box.x + g.box.w / 2 < neighbor.box.right for g in glyphs]
+            for count in range(1, len(glyphs)):
+                if all(is_shared[:count]) and neighbor.text.endswith("".join(g.text for g in glyphs[:count])):
+                    start = max(start, count)
+                if all(is_shared[-count:]) and neighbor.text.startswith("".join(g.text for g in glyphs[-count:])):
+                    end = min(end, len(glyphs) - count)
+        if 0 < end - start < len(glyphs):
+            kept = glyphs[start:end]
+            word = replace(word, text="".join(g.text for g in kept), glyphs=kept,
+                           box=find_enclosing_box([g.box for g in kept]))
+        trimmed_words.append(word)
+    return trimmed_words
 
 
 def _is_text(new_words: list[Word], stretch: _Stretch, is_between_sides: bool) -> bool:

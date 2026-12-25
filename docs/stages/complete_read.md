@@ -138,7 +138,9 @@ they say:
 2. Only words read over the unheld letters count. In place of a word that stood there they must say more, keep most of
    its letters and be read with 0.75 confidence; where no word was, 0.75 again (0.9 for a single letter, and 0.5 when
    four letters or more are as many as the pieces printed). They join the line on whose baseline they stand, or make a
-   line of their own. The other words of the line stay as they were.
+   line of their own. The other words of the line stay as they were, and keep their letters: where words stand close
+   together, the last letter of one and the first of the next were read into the word between ("iPaulíni,c" for
+   "Paulíni," in about 30 places of the 1852 Missale), so letters that a neighbor has already on the same print go.
 3. A word that says as much as is printed under it and beside it was read right: only its box grows. So does the box of
    a word whose letter broke in two, and the boxes of two words whose letters touch across the rows. A letter that a
    replaced word held and the new one does not goes to the word beside it, if that says as much.
