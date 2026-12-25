@@ -121,6 +121,11 @@ the project or needed to run it; those from the Google Fonts repository are load
 | IM Fell English | TeX Live `imfellenglish` | OFL-1.1 |
 | Libre Caslon Text | Google Fonts repository | OFL-1.1 |
 
+Typefaces that the letter-redrawing network learned from, or is tested on (`corpus/training_typefaces.csv` lists the
+files; all installed with TeX Live or from Ubuntu's font packages, none copied into the project): 59 families, 49 of them
+OFL-1.1, 8 GUST-FL (Latin Modern, TeX Gyre, Antykwa Półtawskiego and others) and 2 Apache-2.0 (Droid Serif, Roboto Slab);
+for testing only, never learned from: Old Standard, Theano Didot, GFS Didot and Libre Caslon Text (OFL-1.1).
+
 ## Models
 
 All models are git-ignored and live under `models/`.
@@ -134,6 +139,7 @@ All models are git-ignored and live under `models/`.
 | CATMuS-Print Large (`catmus-print-large.mlmodel`) | Zenodo | CC-BY-4.0 (attribution required) | Kraken second reader, Antiqua |
 | Austrian Newspapers Fraktur (`austriannewspapers.mlmodel`) | Zenodo | CC-BY-SA-4.0 (attribution, share-alike) | Kraken second reader, Fraktur |
 | Fête (`fete.safetensors`, 250 MB) | [Zenodo 24602222](https://zenodo.org/records/24602222), Benjamin Kiessling | Apache-2.0 | second reading of every line, by default |
+| Letter redrawing (`models/letters/*.onnx`, 9 MB) | trained here from scratch by `offline/training/train_letter_network.py` on letters of the typefaces listed above | ours to choose: it has no base model; the maintainer decides when it is published | drawing blurry letters anew (stage 6), off by default |
 | Our fine-tuned Kraken models: `catmus-ce1.mlmodel`, `frk-ce1.mlmodel` | trained here from the two above | inherit CC-BY-4.0 and CC-BY-SA-4.0 respectively; see the training-data note below | experiments only; not used by default |
 
 ## Hosted services

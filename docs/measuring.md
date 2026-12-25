@@ -62,12 +62,12 @@ font for a book is in `corpus/typefaces.csv`, but a revival is a redrawing: only
 what the font builder itself changes.
 
 `python -m cassiodorus.offline.evaluation.font_simulation FONT.otf --text TEXT.txt --out FOLDER` makes such pages and measures it:
-text set in the font, printed and scanned in ten grades (clean, worn, soft, low resolution, black and white, too much ink,
-too little, few pages, many misread letters, red print), labelled with the mistakes the readers make, rebuilt, and every
+text set in the font, printed and scanned in twelve grades (clean, worn, soft, small, blurry, low resolution, black and
+white, too much ink, too little, few pages, many misread letters, red print), labelled with the mistakes the readers make, rebuilt, and every
 letter held against the true one. `--second FONT.otf` sets 28% of the text in another cut. "IoU" is the ink the median
 letter shares with the true one, "worst" the worst tenth's, "whole" the share of prints set with as many pieces of ink and
 of paper as the true letter. A change to the font builder should gain there and on real books: simulated soft scans once
-asked for thinner letters than real ones have.
+asked for thinner letters than real ones have. `--redrawing MODEL.onnx` lets a model draw blurry letters anew.
 
 Since prints are sorted out by agreement and cut at solid ink (2026-12-23), over 13 kinds of book each (the ten grades
 and three with several cuts):

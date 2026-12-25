@@ -46,6 +46,19 @@ One font per style, from every glyph the readers and the clusterer labelled with
    their prints being red, made the Missale's e, s and t bolder than its u and n. Measured so, a soft scan's solid ink
    comes out darker than any of its pixels (up to 1.15). On simulated pages that is right, but two real German books
    lost by it (line ink IoU 0.756 → 0.730 and 0.794 → 0.785), so it is never taken for darker than the line's ink.
+
+   **Redrawing blurry letters** (off by default; `--set font_loop.redrawing=FILE`, a model under `models/letters/`).
+   Where the blur is wider than a letter's thin strokes, taking it out does not bring back the serifs and hairlines it
+   has wiped out. A small network (`stages/font_loop/letter_redrawing.py`, run with OpenCV) then draws the letter from
+   its mean, the sharpened letter, the blur and the size of the prints. It has learned from free typefaces that were
+   printed and scanned in simulation ([below](#the-redrawing-network)). What it draws is a guess, so it is bounded:
+   - only fonts whose blur is 4.5 canvas pixels or more (sigma; the x-height is 100), no Fraktur, and only letters and
+     figures: a long dash came out as two or three strokes;
+   - all letters of a font are made wider or thinner by one amount, the one with which, blurred again, they come nearest
+     to their means. Matching the weight of the sharpened letters instead made true letters worse: those are a little
+     thin themselves;
+   - a letter that explains its mean worse than the sharpened one does (more than 1.3 times its misfit) is not taken.
+
    Beside a letter's cut, and up to 4 reduced pixels inside it, ink counts as the letter's only where three quarters of
    its prints have it: in heavy type the mean of the letters that stand there left slivers at the cut. Half of the
    prints beside each neighbour (or beside none, at a word's start) must have it too: the Missale's j mostly follows e
@@ -157,3 +170,37 @@ of a phase correlation). A word set in the font from its letters predicts the me
 few prints are noisy; a font has one second shape per letter, so of three cuts under one label (headings beside two sizes of
 text) one is dropped; a style that is no typeface at all (the Missale's s1: handwritten notes and misjudged words)
 still gets a font, of whatever its prints happen to agree on.
+
+## The redrawing network
+
+A U-Net of 2.3 million weights works on the reduced canvas (160 × 192 pixels, x-height 50) and corrects the sharpened letter;
+untrained, it gives that letter back. Its code is in `offline/training/`:
+
+- `typeface_letters.py` draws the letters of 315 faces of 63 free typefaces (`corpus/training_typefaces.csv`, with their
+  licenses). Four typefaces are only tested on.
+- `letter_prints.py` presses, prints, averages and scans them in simulation, beside other letters of their face, in batches
+  on the graphics card. Every letter gets a size and a height of its own. The first networks always saw them on the same
+  rows, learned those rows by heart, and stretched the Missale's letters (47 pixels high) to fill 50: all edges came out
+  0.5 to 1.2 pixels too heavy.
+- `train_letter_network.py` trains the network and writes it as an ONNX file:
+
+      uv run python -m cassiodorus.offline.training.typeface_letters LETTERS
+      PYTHONPATH=src .venv-kraken/bin/python -m cassiodorus.offline.training.train_letter_network LETTERS MODEL.pt
+
+  It takes 7.4 GB of the card's memory (`--batch` for less) and its turn at the card; `--minutes N` lets books be read in
+  between.
+
+Fonts rebuilt with it from simulated prints of five fonts it has not learned from (Old Standard roman, italic and bold,
+Theano Didot, Libre Caslon Text; mean IoU with the true letters, and that of the worst tenth):
+
+| Print | Blur | Sharpened | Redrawn | Worst tenth |
+| --- | --- | --- | --- | --- |
+| soft | 5.1 | 0.900 | 0.923 | 0.861 → 0.892 |
+| red | 5.4 | 0.922 | 0.922 | 0.834 → 0.859 |
+| low resolution | 5.5 | 0.875 | 0.896 | 0.817 → 0.837 |
+| small | 6.8 | 0.790 | 0.839 | 0.732 → 0.788 |
+| blurry | 8.1 | 0.699 | 0.758 | 0.655 → 0.711 |
+
+Sharper print gains 0.01 at most and may lose (clean pages 0.944 → 0.940, worn ones 0.923 → 0.920), which is why the
+limit is there. It and the limit of 1.3 were set on five fonts the network has learned from, blurred in eight strengths:
+from 4.5 pixels on it helps, from 5.1 on in all five.

@@ -7,6 +7,8 @@
 - `font_loop.fonts` (on by default; `--set font_loop.fonts=0` turns it off): the font builder
   (`stages/font_loop/font_builder.py`, [font_builder.md](font_builder.md)). It builds one font per style and stage 9 sets the text in them. The finished fonts then check the doubtful words
   (`stages/font_loop/word_check.py`, below; `--set font_loop.check=0` leaves that out).
+- `font_loop.redrawing` (off by default): a model file under `models/letters/` with which the font builder draws the
+  letters of blurry fonts anew ([font_builder.md](font_builder.md), step 3).
 
 With the font builder, a book has a roman style and, when at least 20 words call for them, an italic
 and a bold one (`stages/font_loop/text_styles.py`). A word's slant is the horizontal shear, from -10° to 30°, that makes its

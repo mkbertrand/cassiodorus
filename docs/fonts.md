@@ -108,7 +108,9 @@ All in force.
 2. **Only prints that agree are averaged.** Misread letters, marks and badly cut letters are left out first; averaging
    them in gives a smudge. At most 400 prints of a letter are used, and the best three quarters are averaged.
 3. **A letter with fewer than 8 prints borrows** up to 60 from the same typeface at another size.
-4. **The scan's blur is taken out before a letter is traced.**
+4. **The scan's blur is taken out before a letter is traced.** A model may draw the letters of blurry fonts anew (off by
+   default). It has learned from published typefaces what blur wipes out, but a letter it draws must explain the book's
+   own prints about as well as the sharpened one.
 5. **All letters of a font are cut at one level of darkness**, so that none comes out bolder than its neighbours.
 6. **Two letters become a ligature** only when the book prints them joined, at least five times.
 

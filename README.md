@@ -77,7 +77,8 @@ uv run cassiodorus bench --name RUN [--split dev] [--strata de-fraktur,en] [--bo
     #   target_letter=PX (upscale small print), tessdata=DIR (other Tesseract models),
     #   tesseract_models=script|lang|lang+script, engine=kraken, glyphs=0 (no glyph corrector),
     #   font_loop.fonts=0 (neither rebuilt typefaces nor the check of doubtful words in them),
-    #   font_loop.check=0 (without the word check)
+    #   font_loop.check=0 (without the word check),
+    #   font_loop.redrawing=FILE (a model under models/letters/ that draws blurry letters anew)
 uv run cassiodorus lines --out corpus/lines/NAME [--pages 40]
     # training lines (crop + gold text) from train-split DTA and Wikisource books, aligned to the OCR lines
 uv run cassiodorus train-tess --lines corpus/lines/NAME --base models/tessdata_best/Fraktur.traineddata --name NEW
@@ -222,5 +223,5 @@ the dev split and score the test split only at checkpoints.
 | `src/cassiodorus/toolkit.py` | The engines a run reads with and its settings (`Toolkit`), `build_default_toolkit` (the approved ones) and `open_resources` |
 | `src/cassiodorus/offline/evaluation/` | Gold transcriptions as page text (rendered Wikisource HTML, DTA TEI), edit distance and CER, the typeset pages' ink against the scan, rebuilt fonts against reference fonts and on simulated bad scans of known fonts (`font_simulation.py`), the benchmark runner |
 | `src/cassiodorus/offline/page_review/` | The review of finished pages: which look wrong, a vision model's comparison with the scan, faults written up as issues |
-| `src/cassiodorus/offline/training/` | Training lines from gold pages; Tesseract fine-tuning |
+| `src/cassiodorus/offline/training/` | Training lines from gold pages; Tesseract fine-tuning; the network that redraws blurry letters |
 | `corpus/` | Catalog, selection and download scripts for the gold-standard corpus |
