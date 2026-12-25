@@ -1,23 +1,25 @@
 # Status and next steps
 
 Read this before picking up work; [pipeline.md](pipeline.md) says how things work, and git history how they got there.
-Last revised 2026-12-24.
+Last revised 2026-12-25.
 
 ## Where things stand
 
 - **Text.** Every stage runs with real tools. On the dev split the core books have an adjusted character error rate of
-  0.655% on 836 pages; the 18 newer books kept to confirm changes had 4.596% on
+  0.646% on 836 pages; the 18 newer books kept to confirm changes had 4.596% on
   213 pages (run `fin-var`). Every line is read twice, by Tesseract and fête. (An earlier 0.645% rested on page images
   that a version of stage 1 no commit holds had cleaned; two pages make the difference.)
 - **Fonts.** The book's typefaces are rebuilt from its own prints, one font for each size, style and fount of capitals,
-  and one for each set of drop caps. [fonts.md](fonts.md) has the rules they keep.
+  and one for each set of drop caps. [fonts.md](fonts.md) has the rules they keep. A network that redraws the letters of
+  blurry type is built and off by default ([stages/font_builder.md](stages/font_builder.md#the-redrawing-network)); the
+  maintainer decides on it once they have seen the Missale with it.
 - **Setting.** Letters, words and lines are never placed by hand, a design rule of the maintainer: blocks are LaTeX text
   boxes, and the font carries spacing, kerning and ligatures. If plain setting misses the print, polish the font or the
   type's size. Tables are LaTeX tables of the printed size.
 - **Whole books.** Two are the test: the Missale Romanum of 1852 (825 pages, archive.org `10496511bsb`) and a Breviary of
   1888 (966 pages). `cassiodorus typeset` holds the finished PDF against the scan and lists print that is missing, added or
-  out of place. Of the Missale's 825 pages, run from stage 0, print was missing on 152, added on 43 and displaced on 400.
-  Most of the added ink is a false alarm on dark engravings and the binding.
+  out of place. Of the Missale's 825 pages, print is missing on 134, added on 34 and displaced on 358 (152, 43 and 400
+  on 2026-12-24). Most of the added ink is a false alarm on dark engravings and the binding.
 - **Models.** Release `models-v1` is on GitHub; `cassiodorus fetch-models` sets up `models/`.
 
 ## Next steps
@@ -27,8 +29,11 @@ pipeline to it.
 
 **Seen on whole books**, the most visible first:
 
-- what `cassiodorus review` found in the Breviary: table headings printed sideways (#21), words and numerals misread
-  (#23), print of the back beside pictures (#24), letters that collide (#25);
+- what `cassiodorus review` found in the Breviary: table headings printed sideways (#21), page numbers that run into the
+  rule between an index's columns (#22), words and numerals misread (#23), letters that collide (#25), stray letters
+  beside drop caps (#26);
+- what it found in the Missale: drop caps read as another letter (#30), corner rings and a cross in pieces (#31), the
+  calendar of March and April (#32), accents lost under notes (#33);
 - in a calendar whose red lines are printed over black ones, entries are lost (the Missale, PDF page 34);
 - frames: corner vines read as letters, corners partly missing;
 - lines that mix two sizes of type are set in one (14 in the Missale);
@@ -66,12 +71,12 @@ ink or with text on a tinted ground have not been seen. ALTO does not give the c
 | #2 shared missal | the Missale of 1852 is free to use; `corpus/download.py` does not fetch whole archive.org books yet |
 | #3 Church Latin with proofread text | open |
 | #4 Greek, #5 Cyrillic | first figures only |
-| #6 dictionaries | Pataky, 64% of the errors then, is read from a better scan: 26.7% → 0.93% |
-| #7 newspapers | Marburger Zeitung 7.8% → 0.35% |
 | #8 tables | Krafft 8.3% → 1.8%, the Documenti 9.4% → 2.2%; the worst tables are now in the Sarawak Gazette |
 | #9 Vietnamese | 16.1% → 4.6% without new training |
-| #10 corrector speed | done: it searches neighbours only for letters it may change |
-| #18 Tesseract 5.5.6 | undecided |
+| #18 Tesseract 5.5.6 | tried: core 0.652% → 0.625%, Vietnamese 5.13% → 4.53%; whether to switch is the maintainer's decision |
+| #21-#33 pages reviewed | faults seen on finished pages; each issue says what is fixed since |
+| #38-#45 speed | one slow or memory-hungry step each, with a measured baseline |
+| #46 italics, #47 letters printed once | open |
 
 ## Working economically
 
