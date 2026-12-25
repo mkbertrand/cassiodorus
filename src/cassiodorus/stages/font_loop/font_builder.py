@@ -40,6 +40,7 @@ from .letter_evening import even_out_letters, share_bodies
 from .font_file import _Spacing, _measure_spacing, _write_font
 from .letter_gaps import separate_letters
 from .letter_wholeness import mend_letters, merge_incomplete_shapes
+from .letter_redrawing import LetterNetwork, load_letter_network
 from .letter_outlines import _extract_glyph_bitmap, _trace_outline, _measure_x_extent
 from .letter_positions import set_origins
 from .loop_files import find_font_path
@@ -61,16 +62,18 @@ MIN_JOINED_WIDTH_SHARE = 0.85  # the largest piece of ink spans this share of th
 class TracedFonts:
     """FontBuilder: fonts traced from the clusterer's glyphs (see the module docstring)."""
 
-    def __init__(self, clusterer, workers: int = 1):
+    def __init__(self, clusterer, workers: int = 1, redrawing_model: Path | None = None):
         self.clusterer = clusterer
         self.workers = workers  # pages read at once
+        self.letter_network = load_letter_network(redrawing_model) if redrawing_model else None
 
     def build(self, book: Book, style: TextStyle, iteration: int, workspace: Workspace) -> Font:
         glyphs = self.clusterer.glyphs()
         if glyphs is None:
             return Font(f"placeholder-{style.id}", "placeholder", iteration=iteration)
         path = find_font_path(workspace, f"{style.id}-pass{iteration}.otf")
-        glyph_count, _, _ = build_font(book, glyphs, style, path, workspace, workers=self.workers)
+        glyph_count, _, _ = build_font(book, glyphs, style, path, workspace, workers=self.workers,
+                                       letter_network=self.letter_network)
         log.info("font loop: font %s, %d glyphs", path.name, glyph_count)
         scripts = Counter(w.script for p in book.pages for r in p.regions for ln in r.lines for w in ln.words
                           if w.script and w.style_id in (None, style.id))
@@ -80,9 +83,10 @@ class TracedFonts:
 
 
 def build_font(book: Book, glyphs, style: TextStyle, path: Path, workspace: Workspace,
-               family: str = "Cassiodorus", workers: int = 1) -> tuple[int, dict[str, _Shape], _Spacing]:
+               family: str = "Cassiodorus", workers: int = 1,
+               letter_network: LetterNetwork | None = None) -> tuple[int, dict[str, _Shape], _Spacing]:
     """Build the style's font from the book's cut glyphs (a ShapeClusterer's glyphs()); returns the glyph
-    count, the traced shapes and the spacing."""
+    count, the traced shapes and the spacing. The network, if any, redraws the letters of blurry type."""
     began = time.monotonic()
     ligatures = _find_ligatures(book, glyphs, style, workspace, workers)
     log.info("font %s: ligatures %s (%.1f s)", style.id, " ".join(sorted(ligatures)) or "none",
@@ -92,10 +96,11 @@ def build_font(book: Book, glyphs, style: TextStyle, path: Path, workspace: Work
     log.info("font %s: %d prints of %d letters in %d words (%.1f s)", style.id, sum(len(v) for v in prints.values()),
              len(prints), len(words), time.monotonic() - began)
     began = time.monotonic()
-    shapes = _average_prints(book, workspace, prints, [p for w in words for p in w], workers)
+    is_fraktur = _is_mostly_fraktur(book, style)
+    shapes = _average_prints(book, workspace, prints, [p for w in words for p in w], workers,
+                             None if is_fraktur else letter_network)  # which has only learned Antiqua
     log.info("font %s: %d average shapes (%.1f s)", style.id, len(shapes), time.monotonic() - began)
     began = time.monotonic()
-    is_fraktur = _is_mostly_fraktur(book, style)
     mended_count = mend_letters(shapes, is_fraktur)
     for label in merge_incomplete_shapes(shapes):
         for print_ in prints[label]:

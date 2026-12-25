@@ -40,6 +40,7 @@ from cassiodorus.shared.model import (Baseline, Book, Box, Glyph, Line, Page, Pa
                                       Word, to_alternate_character)
 from cassiodorus.stages.font_loop.font_builder import build_font
 from cassiodorus.stages.font_loop.average_shapes import XHEIGHT_EM, XHEIGHT_LETTERS, _measure_line_xheights
+from cassiodorus.stages.font_loop.letter_redrawing import LetterNetwork, load_letter_network
 from .typeface_comparison import _trace_outlines, _measure_signed_distance
 
 MIN_FINE_PX_PER_X_HEIGHT = 100  # pixels per x-height, at least, at which lines are set and pressed
@@ -86,6 +87,9 @@ GRADES = {
                   wrong=0.005),
     "soft": Grade(xheight=28, blur=1.5, noise=3, contrast=135, jpeg=85, wrong=0.005),
     "low": Grade(xheight=15, blur=0.7, noise=4, jpeg=70, uneven=0.01, wrong=0.01, cuts=0.04),
+    # small type scanned softly, as the notes of the 1852 Missale are
+    "small": Grade(xheight=14, blur=1.0, noise=3, jpeg=80, uneven=0.01, wrong=0.01, cuts=0.04),
+    "blurry": Grade(xheight=14, blur=1.3, noise=3, contrast=150, jpeg=80, uneven=0.01, wrong=0.01, cuts=0.04),
     "bilevel": Grade(xheight=26, blur=0.8, noise=6, bilevel=True, uneven=0.01, wear=0.01, wrong=0.005),
     "inky": Grade(xheight=34, spread=0.045, uneven=0.02, wear=0.02, blur=1.0, noise=4, jpeg=80, through=0.12,
                   tight=0.03, wrong=0.01),
@@ -146,24 +150,26 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, required=True, help="folder for the pages and the rebuilt fonts")
     parser.add_argument("--grades", default=",".join(GRADES), help="which grades, with commas between them")
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--redrawing", type=Path, help="a model that redraws blurry letters (font_loop.redrawing)")
     args = parser.parse_args(argv)
     fonts = [args.font] + ([args.second] if args.second else [])
     summaries = benchmark_grades(fonts, args.text.read_text(encoding="utf-8"), args.out, args.grades.split(","),
-                                 args.seed)
+                                 args.seed, load_letter_network(args.redrawing) if args.redrawing else None)
     print(f"{'grade':10s}{'letters':>8s}{'IoU':>8s}{'worst':>8s}{'rough':>8s}{'weight':>9s}{'whole':>7s}")
     for grade, row in summaries.items():
         print(f"{grade:10s}{row['letters']:8d}{row['iou']:8.3f}{row['worst']:8.3f}{row['rough']:8.4f}"
               f"{row['weight']:+9.4f}{row['whole']:7.2f}")
 
 
-def benchmark_grades(fonts: list[Path], text: str, folder: Path, grades: list[str], seed: int = 1) -> dict[str, dict]:
+def benchmark_grades(fonts: list[Path], text: str, folder: Path, grades: list[str], seed: int = 1,
+                     letter_network: LetterNetwork | None = None) -> dict[str, dict]:
     """The scores of a book set in the font, or in the two fonts, by grade; pages and rebuilt fonts stay in `folder`."""
     cuts = [Cut(fonts[0])] if len(fonts) == 1 else [Cut(fonts[0], 0.72), Cut(fonts[1], 0.28, 0.78)]
     summaries = {}
     for grade in grades:
         simulated = simulate(cuts, text, GRADES[grade], seed, folder / grade)
-        summaries[grade] = summarize_scores(score_letters(simulated,
-                                                          rebuild_font(simulated, folder / grade / "font.otf")))
+        font = rebuild_font(simulated, folder / grade / "font.otf", letter_network)
+        summaries[grade] = summarize_scores(score_letters(simulated, font))
     return summaries
 
 
@@ -303,10 +309,10 @@ def match_letters(ours: np.ndarray, theirs: np.ndarray) -> tuple[float, float, f
     return iou, float(roughness) / DRAWN_PX_PER_X_HEIGHT, float(weight) / DRAWN_PX_PER_X_HEIGHT
 
 
-def rebuild_font(simulated: SimulatedBook, path: Path) -> Path:
-    """Stage 6's font of the simulated book."""
+def rebuild_font(simulated: SimulatedBook, path: Path, letter_network: LetterNetwork | None = None) -> Path:
+    """Stage 6's font of the simulated book, its blurry letters redrawn by the network, if there is one."""
     build_font(simulated.book, SimpleNamespace(glyphs=simulated.records), simulated.book.styles[0], path,
-               Workspace(simulated.folder))
+               Workspace(simulated.folder), letter_network=letter_network)
     return path
 
 

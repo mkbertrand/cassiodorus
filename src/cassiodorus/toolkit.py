@@ -22,6 +22,7 @@ from cassiodorus.stages.layout.layout_stage import LayoutAnalyzer
 
 
 MIXED_TESSDATA_FOLDER = REPO_MODELS / "tessdata_mixed"
+LETTER_MODELS_FOLDER = REPO_MODELS / "letters"
 # Our fine-tuned Tesseract models, used when present (built with `cassiodorus train-tess`; git-ignored).
 # Latin_ce is trained on German Antiqua only: better for German and English on dev, slightly worse for
 # French, Danish, Polish and Catalan, so it serves German books until other languages have training lines.
@@ -93,6 +94,8 @@ def build_default_toolkit(resources: Resources | None = None, **options: str) ->
       0: the text is set in FreeSerif, and stage 6 takes a fraction of the time;
     font_loop.initials = 1|0 (default 1): stage 6 builds fonts from the book's drop caps and stage 9 sets them as text
       (font_loop/initial_fonts.py); 0: they stay in the page's decoration, as an image;
+    font_loop.redrawing = 0 | a model file under models/letters/ (default 0): stage 6 has a small neural network
+      redraw the letters of blurry type (font_loop/letter_redrawing.py), an experiment;
     decoration = 1|0 (default 1): stage 4 takes rules, frames, ornaments and drop caps out of the text
       into an image layer per page (special_blocks/page_decoration.py), and stage 5 puts each drop cap's letter back;
     special_blocks.tables = 1|0 (default 1): stage 4 reads tables entry by entry and the book gets them as tables
@@ -140,7 +143,9 @@ def build_default_toolkit(resources: Resources | None = None, **options: str) ->
 
         font_loop = functools.partial(build_font_loop_parts, has_corrector=has_correction, has_fonts=has_fonts,
                                       has_word_check=has_word_check,
-                                       has_initials=get("font_loop.initials", "1") == "1")
+                                       has_initials=get("font_loop.initials", "1") == "1",
+                                      redrawing_model=None if (name := get("font_loop.redrawing", "0")) == "0"
+                                      else LETTER_MODELS_FOLDER / name)
     return Toolkit(
         layout=layout,
         recognizers=recognizers,

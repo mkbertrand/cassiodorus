@@ -18,7 +18,7 @@ KEYS_BY_SECTION: dict[str, tuple[str, ...]] = {
     "complete_read": ("second_reader", "leftovers"),
     "kraken": ("device", "latn", "latf"),
     "fete": ("device",),
-    "font_loop": ("glyphs", "fonts", "check", "initials"),
+    "font_loop": ("glyphs", "fonts", "check", "initials", "redrawing"),
     "structure": ("enabled",),
 }
 FULL_NAME_BY_FLAT_NAME = {

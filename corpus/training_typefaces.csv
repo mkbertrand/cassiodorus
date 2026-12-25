@@ -1,0 +1,316 @@
+split,family,style,license,file
+train,EB Garamond,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-Bold.otf
+train,EB Garamond,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-BoldItalic.otf
+train,EB Garamond,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-ExtraBold.otf
+train,EB Garamond,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-Italic.otf
+train,EB Garamond,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-Medium.otf
+train,EB Garamond,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-Regular.otf
+train,EB Garamond,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/ebgaramond/EBGaramond-SemiBold.otf
+train,EB Garamond,08 Italic,OFL-1.1,/usr/share/fonts/truetype/ebgaramond/EBGaramond08-Italic.ttf
+train,EB Garamond,08 Regular,OFL-1.1,/usr/share/fonts/truetype/ebgaramond/EBGaramond08-Regular.ttf
+train,Cormorant Garamond,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-Bold.ttf
+train,Cormorant Garamond,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-BoldItalic.ttf
+train,Cormorant Garamond,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-Italic.ttf
+train,Cormorant Garamond,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-Medium.ttf
+train,Cormorant Garamond,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-Regular.ttf
+train,Cormorant Garamond,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-SemiBold.ttf
+train,Cormorant Garamond,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-Light.ttf
+train,Cormorant Garamond,Light Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-LightItalic.ttf
+train,Cormorant Garamond,Medium Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/catharsis/cormorantgaramond/CormorantGaramond-MediumItalic.ttf
+train,Crimson Pro,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-Black.ttf
+train,Crimson Pro,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-BlackItalic.ttf
+train,Crimson Pro,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-Bold.ttf
+train,Crimson Pro,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-BoldItalic.ttf
+train,Crimson Pro,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-ExtraBold.ttf
+train,Crimson Pro,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-Italic.ttf
+train,Crimson Pro,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-Medium.ttf
+train,Crimson Pro,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-Regular.ttf
+train,Crimson Pro,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/crimsonpro/CrimsonPro-SemiBold.ttf
+train,Crimson,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-Bold.otf
+train,Crimson,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-Italic.otf
+train,Crimson,Roman,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-Roman.otf
+train,Crimson,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-BoldItalic.otf
+train,Crimson,Semibold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-Semibold.otf
+train,Crimson,SemiboldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/kosch/crimson/Crimson-SemiboldItalic.otf
+train,Libre Baskerville,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/librebaskerville/LibreBaskerville-Bold.ttf
+train,Libre Baskerville,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/librebaskerville/LibreBaskerville-Italic.ttf
+train,Libre Baskerville,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/librebaskerville/LibreBaskerville-Regular.ttf
+train,Libre Bskvl,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/librebaskerville/LibreBskvl-BoldItalic.ttf
+train,BaskervilleF,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/baskervillef/BaskervilleF-Bold.otf
+train,BaskervilleF,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/baskervillef/BaskervilleF-BoldItalic.otf
+train,BaskervilleF,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/baskervillef/BaskervilleF-Italic.otf
+train,BaskervilleF,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/baskervillef/BaskervilleF-Regular.otf
+train,Playfair Display,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-Black.otf
+train,Playfair Display,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-BlackItalic.otf
+train,Playfair Display,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-Bold.otf
+train,Playfair Display,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-BoldItalic.otf
+train,Playfair Display,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-Italic.otf
+train,Playfair Display,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/playfair/PlayfairDisplay-Regular.otf
+train,GFS Bodoni,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/gfsbodoni/GFSBodoniBold.otf
+train,GFS Bodoni,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/gfsbodoni/GFSBodoniBoldIt.otf
+train,GFS Bodoni,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/gfsbodoni/GFSBodoniIt.otf
+train,GFS Bodoni,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/gfsbodoni/GFSBodoni.otf
+train,Libre Bodoni,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librebodoni/LibreBodoni-Bold.otf
+train,Libre Bodoni,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librebodoni/LibreBodoni-BoldItalic.otf
+train,Libre Bodoni,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librebodoni/LibreBodoni-Italic.otf
+train,Libre Bodoni,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librebodoni/LibreBodoni-Regular.otf
+train,GFS Artemisia,Bold,OFL-1.1,/usr/share/fonts/opentype/artemisia/GFSArtemisiaBold.otf
+train,GFS Artemisia,Italic,OFL-1.1,/usr/share/fonts/opentype/artemisia/GFSArtemisiaIt.otf
+train,GFS Artemisia,Regular,OFL-1.1,/usr/share/fonts/opentype/artemisia/GFSArtemisia.otf
+train,Theano Modern,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/theanomodern/TheanoModern-Bold.ttf
+train,Theano Old Style,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/theanooldstyle/TheanoOldStyle-Bold.ttf
+train,Latin Modern Roman,10 Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman10-bold.otf
+train,Latin Modern Roman,10 Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman10-italic.otf
+train,Latin Modern Roman,10 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman10-regular.otf
+train,Latin Modern Roman,10 Bold Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman10-bolditalic.otf
+train,Latin Modern Roman,12 Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman12-bold.otf
+train,Latin Modern Roman,12 Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman12-italic.otf
+train,Latin Modern Roman,12 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman12-regular.otf
+train,Latin Modern Roman,17 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman17-regular.otf
+train,Latin Modern Roman,5 Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmroman5-bold.otf
+train,Latin Modern Roman Slanted,10 Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant10-bold.otf
+train,Latin Modern Roman Slanted,10 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant10-regular.otf
+train,Latin Modern Roman Slanted,12 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant12-regular.otf
+train,Latin Modern Roman Slanted,17 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant17-regular.otf
+train,Latin Modern Roman Slanted,8 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant8-regular.otf
+train,Latin Modern Roman Slanted,9 Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/lm/lmromanslant9-regular.otf
+train,CMU Serif,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunbx.otf
+train,CMU Serif,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunti.otf
+train,CMU Serif,Roman,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunrm.otf
+train,CMU Serif,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunbi.otf
+train,CMU Concrete,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunobx.otf
+train,CMU Concrete,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunoti.otf
+train,CMU Concrete,Roman,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunorm.otf
+train,CMU Concrete,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cm-unicode/cmunobi.otf
+train,AeSchola,Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/aesupp/aeschola-italic.otf
+train,AeSchola,BoldItalic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/aesupp/aeschola-bolditalic.otf
+train,TeX Gyre Schola,Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreschola-bold.otf
+train,TeX Gyre Schola,Bold Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreschola-bolditalic.otf
+train,TeX Gyre Schola,Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreschola-italic.otf
+train,TeX Gyre Schola,Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreschola-regular.otf
+train,TeX Gyre Termes,Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyretermes-bold.otf
+train,TeX Gyre Termes,Bold Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyretermes-bolditalic.otf
+train,TeX Gyre Termes,Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyretermes-italic.otf
+train,TeX Gyre Termes,Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyretermes-regular.otf
+train,TeX Gyre Bonum,Bold,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyrebonum-bold.otf
+train,TeX Gyre Bonum,Bold Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyrebonum-bolditalic.otf
+train,TeX Gyre Bonum,Italic,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyrebonum-italic.otf
+train,TeX Gyre Bonum,Regular,GUST-FL,/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyrebonum-regular.otf
+train,Linux Libertine O,Bold,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_RB.otf
+train,Linux Libertine O,Bold Italic,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_RBI.otf
+train,Linux Libertine O,Italic,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_RI.otf
+train,Linux Libertine O,Regular,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_R.otf
+train,Linux Libertine O,Semibold,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_RZ.otf
+train,Linux Libertine O,Semibold Italic,OFL-1.1,/usr/share/fonts/opentype/linux-libertine/LinLibertine_RZI.otf
+train,Libertinus Serif,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-Bold.otf
+train,Libertinus Serif,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-BoldItalic.otf
+train,Libertinus Serif,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-Italic.otf
+train,Libertinus Serif,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-Regular.otf
+train,Libertinus Serif,Semibold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-Semibold.otf
+train,Libertinus Serif,Semibold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerif-SemiboldItalic.otf
+train,Libertinus Serif Display,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/libertinus-fonts/LibertinusSerifDisplay-Regular.otf
+train,Heuristica,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/heuristica/Heuristica-Bold.otf
+train,Heuristica,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/heuristica/Heuristica-BoldItalic.otf
+train,Heuristica,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/heuristica/Heuristica-Italic.otf
+train,Heuristica,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/heuristica/Heuristica-Regular.otf
+train,erewhon,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-Bold.otf
+train,erewhon,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-BoldItalic.otf
+train,erewhon,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-Italic.otf
+train,erewhon,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-Regular.otf
+train,erewhon,Bold Slanted,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-BoldSlanted.otf
+train,erewhon,Slanted,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/erewhon/Erewhon-RegularSlanted.otf
+train,fbb,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/fbb/fbb-Bold.otf
+train,fbb,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/fbb/fbb-BoldItalic.otf
+train,fbb,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/fbb/fbb-Italic.otf
+train,fbb,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/fbb/fbb-Regular.otf
+train,Cochineal,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cochineal/Cochineal-Bold.otf
+train,Cochineal,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cochineal/Cochineal-Italic.otf
+train,Cochineal,Roman,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cochineal/Cochineal-Roman.otf
+train,Cochineal,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/cochineal/Cochineal-BoldItalic.otf
+train,Ibarra Real Nova,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-Bold.ttf
+train,Ibarra Real Nova,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-BoldItalic.ttf
+train,Ibarra Real Nova,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-Italic.ttf
+train,Ibarra Real Nova,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-Regular.ttf
+train,Ibarra Real Nova,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-SemiBold.ttf
+train,Ibarra Real Nova,SemiBold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/ibarra/IbarraRealNova-SemiBoldItalic.ttf
+train,IM FELL English,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/iginomarini/imfellenglish/IMFeENit28P.otf
+train,IM FELL English,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/iginomarini/imfellenglish/IMFeENrm28P.otf
+train,Antykwa Poltawskiego,Bold,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpolt-bold.otf
+train,Antykwa Poltawskiego,Bold Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpolt-bolditalic.otf
+train,Antykwa Poltawskiego,Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpolt-italic.otf
+train,Antykwa Poltawskiego,Regular,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpolt-regular.otf
+train,Antykwa Poltawskiego,Cond Bold,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpoltcond-bold.otf
+train,Antykwa Poltawskiego,Cond Bold Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpoltcond-bolditalic.otf
+train,Antykwa Poltawskiego,Cond Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpoltcond-italic.otf
+train,Antykwa Poltawskiego,Cond Regular,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpoltcond-regular.otf
+train,Antykwa Poltawskiego,Expd Bold,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/gust/poltawski/antpoltexpd-bold.otf
+train,Noto Serif,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/google/noto/NotoSerif-Black.ttf
+train,Noto Serif,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/google/noto/NotoSerif-BlackItalic.ttf
+train,Noto Serif,Bold,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf
+train,Noto Serif,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerif-BoldItalic.ttf
+train,Noto Serif,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/google/noto/NotoSerif-ExtraBold.ttf
+train,Noto Serif,Italic,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerif-Italic.ttf
+train,Noto Serif,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/google/noto/NotoSerif-Medium.ttf
+train,Noto Serif,Regular,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf
+train,Noto Serif,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/google/noto/NotoSerif-SemiBold.ttf
+train,Noto Serif Display,Bold,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerifDisplay-Bold.ttf
+train,Noto Serif Display,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerifDisplay-BoldItalic.ttf
+train,Noto Serif Display,Italic,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerifDisplay-Italic.ttf
+train,Noto Serif Display,Regular,OFL-1.1,/usr/share/fonts/truetype/noto/NotoSerifDisplay-Regular.ttf
+train,Source Serif Pro,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-Black.otf
+train,Source Serif Pro,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-BlackIt.otf
+train,Source Serif Pro,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-Bold.otf
+train,Source Serif Pro,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-BoldIt.otf
+train,Source Serif Pro,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-RegularIt.otf
+train,Source Serif Pro,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-Regular.otf
+train,Source Serif Pro,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-Light.otf
+train,Source Serif Pro,Light Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-LightIt.otf
+train,Source Serif Pro,Semibold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/adobe/sourceserifpro/SourceSerifPro-Semibold.otf
+train,STIX Two Text,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-Bold.otf
+train,STIX Two Text,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-BoldItalic.otf
+train,STIX Two Text,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-Italic.otf
+train,STIX Two Text,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-Medium.otf
+train,STIX Two Text,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-Regular.otf
+train,STIX Two Text,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-SemiBold.otf
+train,STIX Two Text,Medium Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-MediumItalic.otf
+train,STIX Two Text,SemiBold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/stix2-otf/STIXTwoText-SemiBoldItalic.otf
+train,STIX,Bold,OFL-1.1,/usr/share/fonts/opentype/stix-word/STIX-Bold.otf
+train,STIX,Bold Italic,OFL-1.1,/usr/share/fonts/opentype/stix-word/STIX-BoldItalic.otf
+train,STIX,Italic,OFL-1.1,/usr/share/fonts/opentype/stix-word/STIX-Italic.otf
+train,STIX,Regular,OFL-1.1,/usr/share/fonts/opentype/stix-word/STIX-Regular.otf
+train,Gentium Plus,Bold,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumPlus-Bold.ttf
+train,Gentium Plus,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumPlus-BoldItalic.ttf
+train,Gentium Plus,Italic,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumPlus-Italic.ttf
+train,Gentium Plus,Regular,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumPlus-Regular.ttf
+train,Gentium Book Plus,Bold,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumBookPlus-Bold.ttf
+train,Gentium Book Plus,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumBookPlus-BoldItalic.ttf
+train,Gentium Book Plus,Italic,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumBookPlus-Italic.ttf
+train,Gentium Book Plus,Regular,OFL-1.1,/usr/share/fonts/truetype/gentiumplus/GentiumBookPlus-Regular.ttf
+train,Charis SIL,Bold,OFL-1.1,/usr/share/fonts/truetype/charis/CharisSIL-Bold.ttf
+train,Charis SIL,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/charis/CharisSIL-BoldItalic.ttf
+train,Charis SIL,Italic,OFL-1.1,/usr/share/fonts/truetype/charis/CharisSIL-Italic.ttf
+train,Charis SIL,Regular,OFL-1.1,/usr/share/fonts/truetype/charis/CharisSIL-Regular.ttf
+train,Roboto Serif Condensed,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-Black.otf
+train,Roboto Serif Condensed,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-BlackItalic.otf
+train,Roboto Serif Condensed,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-Bold.otf
+train,Roboto Serif Condensed,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-BoldItalic.otf
+train,Roboto Serif Condensed,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-ExtraBold.otf
+train,Roboto Serif Condensed,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-Italic.otf
+train,Roboto Serif Condensed,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-Medium.otf
+train,Roboto Serif Condensed,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-Regular.otf
+train,Roboto Serif Condensed,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/google/roboto/RobotoSerif_Condensed-SemiBold.otf
+train,IBM Plex Serif,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-Bold.otf
+train,IBM Plex Serif,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-BoldItalic.otf
+train,IBM Plex Serif,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-Italic.otf
+train,IBM Plex Serif,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-Medium.otf
+train,IBM Plex Serif,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-Regular.otf
+train,IBM Plex Serif,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-SemiBold.otf
+train,IBM Plex Serif,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-Light.otf
+train,IBM Plex Serif,Light Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-LightItalic.otf
+train,IBM Plex Serif,Medium Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/ibm/plex/IBMPlexSerif-MediumItalic.otf
+train,Coelacanth,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthBold.otf
+train,Coelacanth,Heavy,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthHeavy.otf
+train,Coelacanth,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthItalic.otf
+train,Coelacanth,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/Coelacanth.otf
+train,Coelacanth,ExtraLt,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthExtraLt.otf
+train,Coelacanth,Lt,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthLt.otf
+train,Coelacanth,Semibd,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/coelacanth/CoelacanthSemibd.otf
+train,Spectral,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-Bold.ttf
+train,Spectral,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-BoldItalic.ttf
+train,Spectral,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-ExtraBold.ttf
+train,Spectral,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-Italic.ttf
+train,Spectral,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-Medium.ttf
+train,Spectral,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-Regular.ttf
+train,Spectral,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-SemiBold.ttf
+train,Spectral,ExtraBold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-ExtraBoldItalic.ttf
+train,Spectral,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/production/spectral/Spectral-Light.ttf
+train,Alegreya,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-Black.otf
+train,Alegreya,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-BlackItalic.otf
+train,Alegreya,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-Bold.otf
+train,Alegreya,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-BoldItalic.otf
+train,Alegreya,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-ExtraBold.otf
+train,Alegreya,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-Italic.otf
+train,Alegreya,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-Medium.otf
+train,Alegreya,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-Regular.otf
+train,Alegreya,ExtraBold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/huerta/alegreya/Alegreya-ExtraBoldItalic.otf
+train,KpRoman,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-Bold.otf
+train,KpRoman,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-Italic.otf
+train,KpRoman,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-Regular.otf
+train,KpRoman,BoldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-BoldItalic.otf
+train,KpRoman,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-Light.otf
+train,KpRoman,LightItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-LightItalic.otf
+train,KpRoman,Semibold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-Semibold.otf
+train,KpRoman,SemiboldItalic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/kpfonts-otf/KpRoman-SemiboldItalic.otf
+train,Linguistics Pro,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/linguisticspro/LinguisticsPro-Bold.otf
+train,Linguistics Pro,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/linguisticspro/LinguisticsPro-BoldItalic.otf
+train,Linguistics Pro,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/linguisticspro/LinguisticsPro-Italic.otf
+train,Linguistics Pro,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/linguisticspro/LinguisticsPro-Regular.otf
+train,Merriweather,Black,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-Black.otf
+train,Merriweather,Black Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-BlackItalic.otf
+train,Merriweather,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-Bold.otf
+train,Merriweather,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-BoldItalic.otf
+train,Merriweather,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-Italic.otf
+train,Merriweather,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-Regular.otf
+train,Merriweather,Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-Light.otf
+train,Merriweather,Light Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/merriweather/Merriweather-LightItalic.otf
+train,Quattrocento,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/quattrocento/Quattrocento-Bold.ttf
+train,Quattrocento,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/impallari/quattrocento/Quattrocento-Regular.ttf
+train,Caladea,Bold,OFL-1.1,/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf
+train,Caladea,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/crosextra/Caladea-BoldItalic.ttf
+train,Caladea,Italic,OFL-1.1,/usr/share/fonts/truetype/crosextra/Caladea-Italic.ttf
+train,Caladea,Regular,OFL-1.1,/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf
+train,Droid Serif,Bold,Apache-2.0,/usr/share/texlive/texmf-dist/fonts/truetype/ascender/droid/droidserif/DroidSerif-Bold.ttf
+train,Droid Serif,Bold Italic,Apache-2.0,/usr/share/texlive/texmf-dist/fonts/truetype/ascender/droid/droidserif/DroidSerif-BoldItalic.ttf
+train,Droid Serif,Italic,Apache-2.0,/usr/share/texlive/texmf-dist/fonts/truetype/ascender/droid/droidserif/DroidSerif-Italic.ttf
+train,Droid Serif,Regular,Apache-2.0,/usr/share/texlive/texmf-dist/fonts/truetype/ascender/droid/droidserif/DroidSerif-Regular.ttf
+train,Tinos,Bold,OFL-1.1,/usr/share/fonts/truetype/croscore/Tinos-Bold.ttf
+train,Tinos,Bold Italic,OFL-1.1,/usr/share/fonts/truetype/croscore/Tinos-BoldItalic.ttf
+train,Tinos,Italic,OFL-1.1,/usr/share/fonts/truetype/croscore/Tinos-Italic.ttf
+train,Tinos,Regular,OFL-1.1,/usr/share/fonts/truetype/croscore/Tinos-Regular.ttf
+train,Eczar,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/eczar/Eczar-Bold.otf
+train,Eczar,ExtraBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/eczar/Eczar-ExtraBold.otf
+train,Eczar,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/eczar/Eczar-Medium.otf
+train,Eczar,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/eczar/Eczar-Regular.otf
+train,Eczar,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/eczar/Eczar-SemiBold.otf
+train,Bitter,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/huerta/bitter/Bitter-Bold.ttf
+train,Bitter,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/huerta/bitter/Bitter-Italic.ttf
+train,Bitter,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/huerta/bitter/Bitter-Regular.ttf
+train,Gelasio,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-Bold.otf
+train,Gelasio,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-BoldItalic.otf
+train,Gelasio,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-Italic.otf
+train,Gelasio,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-Medium.otf
+train,Gelasio,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-Regular.otf
+train,Gelasio,SemiBold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-SemiBold.otf
+train,Gelasio,Medium Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-MediumItalic.otf
+train,Gelasio,SemiBold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/sorkin/gelasio/Gelasio-SemiBoldItalic.otf
+train,Roboto Slab,Bold,Apache-2.0,/usr/share/fonts/opentype/roboto/slab/RobotoSlab-Bold.otf
+train,Roboto Slab,Regular,Apache-2.0,/usr/share/fonts/opentype/roboto/slab/RobotoSlab-Regular.otf
+train,Roboto Slab,Light,Apache-2.0,/usr/share/fonts/opentype/roboto/slab/RobotoSlab-Light.otf
+train,Junicode,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-Bold.otf
+train,Junicode,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-BoldItalic.otf
+train,Junicode,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-Italic.otf
+train,Junicode,Medium,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-Medium.otf
+train,Junicode,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-Regular.otf
+train,Junicode,Cond,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-Cond.otf
+train,Junicode,Cond Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-CondItalic.otf
+train,Junicode,Cond Light,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-CondLight.otf
+train,Junicode,Cond Light Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/junicode/Junicode-CondLightItalic.otf
+train,Aboensis,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/aboensis/Aboensis-Regular.otf
+train,NewComputerModern10,Bold,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-Bold.otf
+train,NewComputerModern10,Book,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-Book.otf
+train,NewComputerModern10,Italic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-Italic.otf
+train,NewComputerModern10,Regular,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-Regular.otf
+train,NewComputerModern10,BoldItalic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-BoldItalic.otf
+train,NewComputerModern10,BookItalic,GUST-FL,/usr/share/texlive/texmf-dist/fonts/opentype/public/newcomputermodern/NewCM10-BookItalic.otf
+train,Alpha Slab One,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/alfaslabone/AlphaSlabOne-Regular.otf
+test,Old Standard,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/oldstandard/OldStandard-Bold.otf
+test,Old Standard,Bold Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/oldstandard/OldStandard-BoldItalic.otf
+test,Old Standard,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/oldstandard/OldStandard-Italic.otf
+test,Old Standard,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/public/oldstandard/OldStandard-Regular.otf
+test,Theano Didot,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/truetype/public/theanodidot/TheanoDidot-Bold.ttf
+test,GFS Didot,Bold Italic,OFL-1.1,/usr/share/fonts/opentype/artemisia/GFSArtemisiaBoldIt.otf
+test,GFS Didot,Italic,OFL-1.1,/usr/share/fonts/opentype/didot/GFSDidotItalic.otf
+test,GFS Didot,Regular,OFL-1.1,/usr/share/fonts/opentype/didot/GFSDidot.otf
+test,Libre Caslon Text,Bold,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librecaslon/LibreCaslonText-Bold.otf
+test,Libre Caslon Text,Italic,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librecaslon/LibreCaslonText-Italic.otf
+test,Libre Caslon Text,Regular,OFL-1.1,/usr/share/texlive/texmf-dist/fonts/opentype/impallari/librecaslon/LibreCaslonText-Regular.otf

@@ -23,6 +23,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import functools
 import logging
@@ -254,12 +255,14 @@ class ClusterFitComparer:
 
 
 def build_font_loop_parts(has_corrector: bool = True, has_fonts: bool = False, workers: int = 1,
-                          has_word_check: bool = True, has_initials: bool = False) -> FontLoopParts:
+                          has_word_check: bool = True, has_initials: bool = False,
+                          redrawing_model: Path | None = None) -> FontLoopParts:
     """Stage 6 parts for one book run: shape clusters; the neighbour corrector when `has_corrector`; when
     `has_fonts`, roman, italic and bold styles told from the words' pixels (font_loop/text_styles.py) and fonts
     traced from the clusters (font_loop/font_builder.py), and, when `has_word_check`, doubtful words held against the
     scan in them (font_loop/word_check.py) and the letters moved to their ink (font_loop/line_placing.py); else one
     style and placeholder fonts. When `has_initials`, the drop caps get fonts of their own (font_loop/initial_fonts.py).
+    With a `redrawing_model` the letters of blurry type are drawn anew (font_loop/letter_redrawing.py).
     `workers` pages or batches of glyphs are worked on at once."""
     from .font_builder import TracedFonts
     from .initial_fonts import build_initial_fonts
@@ -271,7 +274,7 @@ def build_font_loop_parts(has_corrector: bool = True, has_fonts: bool = False, w
 
     clusterer = ShapeClusterer(workers)
     return FontLoopParts(SlantStyles(workers) if has_fonts else OneStyleLabeler(), clusterer,
-                           TracedFonts(clusterer, workers) if has_fonts else PlaceholderFonts(),
+                           TracedFonts(clusterer, workers, redrawing_model) if has_fonts else PlaceholderFonts(),
                            ClusterFitComparer(clusterer), NeighborCorrector(clusterer)
                          if has_corrector else NoCorrections(),
                            fonts_each_pass=False,  # all of them go by the clusters

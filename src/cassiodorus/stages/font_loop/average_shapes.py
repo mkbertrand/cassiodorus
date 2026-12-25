@@ -19,6 +19,7 @@ import numpy as np
 from cassiodorus.shared.core.worker_processes import run_in_order, create_process_pool
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Baseline, Book, Box, Line, Page
+from .letter_redrawing import AveragedLetter, LetterNetwork, redraw_letters
 from .print_agreement import (
     MIN_MAX_SCORE_BAR,
     MAX_SHIFT_X_TRUSTED_PX,
@@ -62,6 +63,7 @@ OTHER_LETTER_SCORE_TOLERANCE = 0.01
 SHARPENED_MARGIN_PX = 50  # canvas pixels beside a letter's cut that are sharpened with it: as far as it may reach over
 MAX_LETTERS_FOR_BLUR = 30  # letters, the commonest, that the scan's blur and ink are measured on
 MIN_PRINTS_FOR_BLUR = 20  # prints a letter has at least for the scan's blur to be read from its mean
+MIN_REDRAWING_BLUR_PX = 4.5  # canvas pixels of blur from which a font's letters are redrawn, where that is asked for
 ALTERNATE_SUFFIX = ".alt"  # a shape key's suffix: the label's second shape (small capitals among capitals)
 
 
@@ -173,9 +175,10 @@ def _measure_line_xheights(book: Book) -> dict[int, float]:
 
 
 def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Print]],
-                    all_prints: list[_Print], workers: int = 1) -> dict[str, _Shape]:
-    """Each cluster's aligned mean on the canvas. Every print gets its centre, alignment and shape; the sampled ones
-    their score."""
+                    all_prints: list[_Print], workers: int = 1,
+                    letter_network: LetterNetwork | None = None) -> dict[str, _Shape]:
+    """Each cluster's aligned mean on the canvas, its blur taken out; redrawn by the network, if there is one, where the
+    type is blurry. Every print gets its centre, alignment and shape; the sampled ones their score."""
     width, height = _compute_canvas_size()
     sampled_by_page: dict[int, list[_Print]] = defaultdict(list)
     for label_prints in prints.values():
@@ -295,7 +298,25 @@ def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Pr
         shapes[key] = _Shape(key, sharpened, counts[key], cuts[key], groups=groups, clip=clipped.get(key, False),
                              own_area=own_area)
     log.info("font loop: %d shapes sharpened by %.1f canvas pixels, solid ink %.2f", len(shapes), blur, ink)
+    if letter_network is not None and blur >= MIN_REDRAWING_BLUR_PX:
+        _redraw_shapes(shapes, means, sharpened_columns, prints, blur, ink, letter_network)
     return shapes
+
+
+def _redraw_shapes(shapes: dict[str, _Shape], means: dict[str, np.ndarray], used_columns: dict[str, slice],
+                   prints: dict[str, list[_Print]], blur: float, solid_ink: float,
+                   letter_network: LetterNetwork) -> None:
+    """Give the shapes that the network draws better its letters (letter_redrawing.py)."""
+    letters = {}
+    for key, shape in shapes.items():
+        average = np.zeros_like(means[key])
+        average[:, used_columns[key]] = means[key][:, used_columns[key]]
+        xheight = float(np.median([p.xh for p in prints[key[0] if _is_alternate(key) else key]]))
+        letters[key] = AveragedLetter(average, shape.mean, shape.cut, shape.prints, xheight)
+    redrawn = redraw_letters(letters, blur, solid_ink, letter_network)
+    for key, image in redrawn.items():
+        shapes[key].mean = image
+    log.info("font loop: %d of %d letters redrawn", len(redrawn), len(shapes))
 
 
 def _run_on_sheets(work, sheets, print_count: int, workers: int, *targets: _AlignmentTargets):

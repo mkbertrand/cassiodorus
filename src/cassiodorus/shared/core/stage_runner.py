@@ -37,7 +37,7 @@ log = logging.getLogger(__name__)
 
 
 class MissingTool(RuntimeError):
-    """A stage cannot run: a program it needs is not installed."""
+    """A stage cannot run: a program or a model it needs is not installed."""
 
 
 @dataclass(frozen=True)
