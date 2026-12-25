@@ -49,6 +49,7 @@ MAX_TEXT_HEIGHT_LINE_HEIGHTS = 1.5  # a word of two letters is at most this many
 MIN_LEVEL_HEIGHT_SHARE = 0.8  # ...where this share of the height of the lower of two words lies beside the other
 SIGN_PATTERN = re.compile(r"[^\W\d_]\.")  # a letter that stands for a word: who speaks, a verse, a response
 MAX_SIGN_GAP_LINE_HEIGHTS = 1.5  # line heights from it to the word after it
+MAX_WORD_GAP_LINE_HEIGHTS = 1.5  # line heights between two words of a row
 MIN_TEXT_INK_SHARE = 0.5  # a blob with this share of its ink inside well-read words is text...
 MIN_WHOLE_LETTER_INK_SHARE = 0.8  # ...even if it looks like a drop cap, with this one
 MIN_MISREAD_INK_SHARE = 0.6  # a word with this share of its ink in decoration was read out of it
@@ -161,6 +162,8 @@ def find_decoration(bilevel: np.ndarray, line_height: float, words: list[tuple[B
                   if np.count_nonzero(own_pixels[b.y:b.bottom, b.x:b.right]) < MIN_MISREAD_INK_SHARE
                   * max(np.count_nonzero(ink[b.y:b.bottom, b.x:b.right]), 1)]
     text_mask = _mask_text(ink.shape, real_words, line_height, min_confidence=0.3)
+    for box in _find_words_in_rows(real_words, line_height):
+        text_mask[box.y:box.bottom, box.x:box.right] = 255
     ornaments = _merge_boxes([_add_broken_ends(b, stats, text_mask, line_height) for b in ornaments],
                              MAX_MERGE_GAP_LINE_HEIGHTS * line_height)
     for box in caps + ornaments:  # the blob's ink, and small pieces inside it that are not text
@@ -243,6 +246,24 @@ def _mask_text(shape, words: list[tuple[Box, str, float]], line_height: float,
                                                         or any(_is_level_with(box, title) for title in title_boxes))):
             mask[box.y:box.bottom, box.x:box.right] = 255
     return mask
+
+
+def _find_words_in_rows(words: list[tuple[Box, str, float]], line_height: float) -> list[Box]:
+    """Words and figures that stand right between two well-read words of a row, however they were read: they are text,
+    though a vine beside them may reach over and under them ("Psal. 66. Deus", "est à me")."""
+    max_text_height = MAX_TEXT_HEIGHT_LINE_HEIGHTS * line_height
+    text_boxes = [box for box, text, confidence in words
+                  if confidence >= 0.6 and sum(map(str.isalpha, text)) >= 2 and box.h <= max_text_height]
+    max_gap = MAX_WORD_GAP_LINE_HEIGHTS * line_height
+    row_boxes = []
+    for box, text, _ in words:
+        if box.h > max_text_height or not any(map(str.isalnum, text)):
+            continue
+        level_boxes = [other for other in text_boxes if other is not box and _is_level_with(box, other)]
+        if (any(0 <= box.x - other.right <= max_gap for other in level_boxes)
+                and any(0 <= other.x - box.right <= max_gap for other in level_boxes)):
+            row_boxes.append(box)
+    return row_boxes
 
 
 def _is_level_with(word: Box, title_word: Box) -> bool:

@@ -64,6 +64,9 @@ than 10 lines; pages with fewer than 5 are skipped):
 - **Signs before a word**: a single letter counts as no text, for a drop cap may be read as one; but one with a full
   stop, as tall as the text and right before a word ("V. Glória", as ℣ is read), is text and not a leaf of the vine
   beside it. On 110 pages of the Missale that brings back 9 of 565 such signs.
+- **Words between two words**: the box around a vine covers part of the text beside it, and what stands in it and is no
+  well-read word was taken for its leaves: figures ("Psal. 66. Deus"), single letters ("est à me") and badly read words.
+  Between two well-read words of its row, up to 1.5 line heights from each, a word or figure of the text's height is text.
 - **Dividers** (`find_dividers.py`): a line with a small ornament in its middle, between two offices or chapters. It is
   lower than a line of text, so its size does not tell, and Tesseract reads it as letters ("3E", "Lop", "REEE"); 38 of
   the 1888 Breviary's were printed so, in place of the ornament. Its shape tells: both ends are thin (0.2 line heights),
