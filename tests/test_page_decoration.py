@@ -153,6 +153,31 @@ class DecorationTest(unittest.TestCase):
         for sign, word_x in ((("V.", 0.8), 400), (("v", 0.8), 240), (("V.", 0.4), 240)):
             self.assertGreater(measure_sign_ink(sign, word_x), 0, (sign, word_x))
 
+    def test_a_word_between_two_words_of_its_row_is_text_and_not_the_vine_around_it(self):
+        psalm, deus = (Box(130, 698, 40, 32), "Psal.", 0.95), (Box(262, 698, 40, 32), "Deus", 0.95)
+
+        def measure_middle_ink(text="66.", confidence=0.95, height=32, before=psalm, after=deus) -> int:
+            img, words = _page()
+            cv2.ellipse(img, (260, 714), (160, 110), 0, 30, 330, 0, 8)  # a vine around the row, open to the right
+            for x in (190, 212):
+                cv2.rectangle(img, (x, 702), (x + 14, 728), 0, -1)
+            words += [(Box(200, y, 60, 32), "verba", 0.95) for y in (640, 760)]  # two words in it: no picture
+            words += [before, (Box(188, 698, 40, height), text, confidence), after]
+            return int(np.count_nonzero(find_decoration(img, LH, words).mask[702:729, 190:227]))
+
+        for text, confidence in (("66.", 0.95), ("à", 0.95), ("Fílium", 0.03)):
+            self.assertEqual(measure_middle_ink(text, confidence), 0, text)
+        self.assertGreater(measure_middle_ink("|"), 0)  # no word
+        self.assertGreater(measure_middle_ink(height=62), 0)  # taller than text
+        for case, before, after in (("too far away", Box(80, 698, 40, 32), Box(295, 698, 40, 32)),
+                                    ("in another row", Box(130, 718, 40, 32), Box(262, 718, 40, 32)),
+                                    ("taller than text", Box(130, 680, 40, 62), Box(262, 680, 40, 62))):
+            self.assertGreater(measure_middle_ink(before=(before, "Psal.", 0.95)), 0, case)
+            self.assertGreater(measure_middle_ink(after=(after, "Deus", 0.95)), 0, case)
+        for text, confidence in (("5.", 0.95), ("Psal.", 0.4)):  # no word, and one read badly
+            self.assertGreater(measure_middle_ink(before=(psalm[0], text, confidence)), 0, text)
+            self.assertGreater(measure_middle_ink(after=(deus[0], text, confidence)), 0, text)
+
     def test_the_line_a_little_above_a_cap(self):
         cap = Box(100, 200, 80, 90)
         lines = [Line(name, Box(190, y, 400, 32), [Word("Edérunt", Box(190, y, 110, 32), 0.9)])
