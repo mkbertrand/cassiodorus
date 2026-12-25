@@ -12,6 +12,7 @@ from are printed after each run.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import math
 import os
@@ -44,14 +45,16 @@ def main() -> None:
     parser.add_argument("model", type=Path, help="file for the model and what is needed to go on training it")
     parser.add_argument("--steps", type=int, default=STEPS)
     parser.add_argument("--minutes", type=float, default=math.inf, help="stop after so many, to go on another time")
+    parser.add_argument("--batch", type=int, default=BATCH_LETTERS, help="letters at once; 48 take 7.4 GB")
     parser.add_argument("--device", default=choose_default_device())
     args = parser.parse_args()
     device, environment = build_gpu_environment(args.device)
     os.environ.update(environment)
-    with take_gpu_turn():
+    with contextlib.nullcontext() if device == "cpu" else take_gpu_turn():
         letters = TypefaceLetters.load(args.letters, device)
-        network, step = train_network(letters, args.model, args.steps, time.monotonic() + 60 * args.minutes, device)
-        scores, example = evaluate_network(network, letters)
+        network, step = train_network(letters, args.model, args.steps, args.batch,
+                                      time.monotonic() + 60 * args.minutes)
+        scores, example = evaluate_network(network, letters, args.batch)
     print(f"step {step} of {args.steps}, {len(letters.unseen_rows)} letters of typefaces it has not learned from: "
           + ", ".join(f"{name} {ours:.3f} (sharpened only {sharpened:.3f})"
                       for name, (ours, sharpened) in scores.items()))
@@ -106,9 +109,10 @@ class TypefaceLetters:
                              neighbour_ends.view(n, DRAWN_PRINTS, 2, 2), fattening, generator)
 
 
-def train_network(letters: TypefaceLetters, model_file: Path, steps: int, deadline: float,
-                  device: str) -> tuple[LetterRedrawer, int]:
+def train_network(letters: TypefaceLetters, model_file: Path, steps: int, batch_letters: int,
+                  deadline: float) -> tuple[LetterRedrawer, int]:
     """Train until `steps` or the deadline, on from what the file holds; returns the model and the steps it has had."""
+    device = letters.distances.device
     network, averaged = LetterRedrawer().to(device), LetterRedrawer().to(device)
     optimizer, step = torch.optim.AdamW(network.parameters(), MAX_LEARNING_RATE, weight_decay=WEIGHT_DECAY), 0
     averaged.load_state_dict(network.state_dict())
@@ -121,7 +125,7 @@ def train_network(letters: TypefaceLetters, model_file: Path, steps: int, deadli
     while step < steps and time.monotonic() < deadline:
         for group in optimizer.param_groups:
             group["lr"] = _compute_learning_rate(step, steps)
-        rows = letters.learned_rows[torch.randint(len(letters.learned_rows), (BATCH_LETTERS,), device=device)]
+        rows = letters.learned_rows[torch.randint(len(letters.learned_rows), (batch_letters,), device=device)]
         fattening = int(torch.multinomial(torch.tensor(FATTENING_SHARES), 1))
         with torch.no_grad():
             batch = letters.simulate(rows, fattening)
@@ -144,7 +148,7 @@ def train_network(letters: TypefaceLetters, model_file: Path, steps: int, deadli
 
 
 @torch.no_grad()
-def evaluate_network(network: LetterRedrawer, letters: TypefaceLetters
+def evaluate_network(network: LetterRedrawer, letters: TypefaceLetters, batch_letters: int
                      ) -> tuple[dict[str, tuple[float, float]], torch.Tensor]:
     """The mean overlap with the true letters and the share of thin strokes kept, of the redrawn and of the sharpened
     letters, on the unseen typefaces; and a few of the network's inputs."""
@@ -153,7 +157,7 @@ def evaluate_network(network: LetterRedrawer, letters: TypefaceLetters
     order = torch.randperm(len(letters.unseen_rows), generator=torch.Generator().manual_seed(EVALUATION_SEED))
     scores: dict[str, list[tuple[torch.Tensor, torch.Tensor]]] = {"overlap": [], "thin strokes": []}
     inputs = None
-    for rows in letters.unseen_rows[order.to(device)].split(BATCH_LETTERS):
+    for rows in letters.unseen_rows[order.to(device)].split(batch_letters):
         batch = letters.simulate(rows, 0, generator)
         inputs = _build_inputs(batch)
         drawn = network(inputs).sigmoid()

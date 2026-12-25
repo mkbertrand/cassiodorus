@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from cassiodorus.shared.model import Box, Line
-from cassiodorus.stages.font_loop.average_shapes import (CANVAS_XHEIGHT_PX, _compute_baseline_row, _compute_canvas_size,
+from cassiodorus.stages.font_loop.average_shapes import (CANVAS_XHEIGHT_PX, compute_baseline_row, _compute_canvas_size,
                                                          _compute_reduced_size, _find_all_agreements, _has_wrong_height,
                                                          _Print)
 
@@ -18,7 +18,7 @@ def draw_letter(label: str, height: float) -> np.ndarray:
     """A letter of block strokes, as high as so many x-heights, on the reduced canvas, as bytes."""
     canvas_width, canvas_height = _compute_canvas_size()
     canvas = np.zeros((canvas_height, canvas_width), np.uint8)
-    base = round(_compute_baseline_row())
+    base = round(compute_baseline_row())
     top, x_top, left = base - round(height * CANVAS_XHEIGHT_PX), base - CANVAS_XHEIGHT_PX, canvas_width // 2 - 40
     right, middle = left + LETTER_WIDTH_PX, left + LETTER_WIDTH_PX // 2
     strokes = {"b": [(left, top, left + STEM_PX, base), (left, x_top, right, x_top + STEM_PX),

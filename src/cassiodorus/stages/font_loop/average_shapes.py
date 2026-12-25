@@ -374,7 +374,7 @@ def _draw_on_canvas(gray: np.ndarray, print_: _Print, levels: tuple[float, float
     else:
         angle = 0.0
     cosine, sine = np.cos(angle), np.sin(angle)
-    u0, v0 = width / 2 + print_.shift[0], _compute_baseline_row() + print_.shift[1]
+    u0, v0 = width / 2 + print_.shift[0], compute_baseline_row() + print_.shift[1]
     # in pixel edges, canvas (U, V) -> page (X, Y): X = centre + (c*(U-u0) - sn*(V-v0)) / s,
     # Y = y0 + (sn*(U-u0) + c*(V-v0)) / s; OpenCV maps pixel centres: U = u + 0.5, x = X - 0.5
     rotation = np.array([[cosine / scale, -sine / scale], [sine / scale, cosine / scale]])
@@ -598,11 +598,11 @@ def _find_cut_columns(prints: list[_Print]) -> np.ndarray:
 def _measure_top_and_foot(image: np.ndarray, cut_columns: tuple[int, int]) -> tuple[float, float]:
     """How high above the baseline a print's ink, drawn on the reduced canvas, reaches and starts, in x-heights."""
     top, bottom = find_ink_rows(image, cut_columns)
-    baseline_row, down = _compute_baseline_row(), _compute_reduction()[1]
+    baseline_row, down = compute_baseline_row(), _compute_reduction()[1]
     return (baseline_row - top * down) / CANVAS_XHEIGHT_PX, (baseline_row - bottom * down) / CANVAS_XHEIGHT_PX
 
 
-def _compute_baseline_row() -> float:
+def compute_baseline_row() -> float:
     return CANVAS_ABOVE_BASELINE_EM * CANVAS_EM_PX
 
 

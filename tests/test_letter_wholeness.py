@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from cassiodorus.stages.font_loop.average_shapes import (
-    ALTERNATE_SUFFIX, _compute_baseline_row, _compute_canvas_size, _Shape
+    ALTERNATE_SUFFIX, compute_baseline_row, _compute_canvas_size, _Shape
 )
 from cassiodorus.stages.font_loop.letter_outlines import _extract_glyph_bitmap
 from cassiodorus.stages.font_loop.letter_wholeness import (
@@ -14,7 +14,7 @@ from cassiodorus.stages.font_loop.letter_wholeness import (
 )
 
 WIDTH, HEIGHT = _compute_canvas_size()
-BASELINE_ROW, MIDDLE = int(_compute_baseline_row()), WIDTH // 2
+BASELINE_ROW, MIDDLE = int(compute_baseline_row()), WIDTH // 2
 
 
 def _draw(*strokes: tuple[tuple[int, int], tuple[int, int], int, float]) -> np.ndarray:

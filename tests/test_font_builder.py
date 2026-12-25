@@ -21,7 +21,7 @@ from cassiodorus.stages.font_loop.font_file import _Spacing, _write_font
 from cassiodorus.stages.font_loop.letter_outlines import _extract_glyph_bitmap, _parse_svg_paths, _trace_outline
 from cassiodorus.stages.font_loop.letter_positions import _compute_advance, set_origins
 from cassiodorus.stages.font_loop.average_shapes import (CANVAS_XHEIGHT_PX, UNITS_PER_EM, XHEIGHT_EM,
-                                                         _compute_baseline_row, _compute_canvas_size, _Print,
+                                                         compute_baseline_row, _compute_canvas_size, _Print,
                                                           _Shape)
 
 
@@ -29,7 +29,7 @@ def ring(label: str, width_px: int, height_px: int = CANVAS_XHEIGHT_PX, accent: 
     """A shape like an o: an ellipse ring of the given ink size standing on the baseline, centred."""
     w, h = _compute_canvas_size()
     mean = np.zeros((h, w), np.float32)
-    base = int(round(_compute_baseline_row()))
+    base = int(round(compute_baseline_row()))
     centre = (w // 2, base - height_px // 2)
     cv2.ellipse(mean, centre, (width_px // 2, height_px // 2), 0, 0, 360, 1.0, thickness=12)
     if accent:
@@ -73,7 +73,7 @@ class TraceTest(unittest.TestCase):
     def test_a_neighbours_sliver_goes_and_the_letters_own_piece_stays(self):
         w, h = _compute_canvas_size()
         mean = np.zeros((h, w), np.float32)
-        mid, base = w // 2, int(_compute_baseline_row())
+        mid, base = w // 2, int(compute_baseline_row())
         mean[base - 90:base, mid - 20:mid + 10] = 1  # the letter
         mean[base - 60:base - 10, mid + 40:mid + 70] = 1  # a neighbour that stands beside it
         mean[base - 130:base - 105, mid - 5:mid + 60] = 1  # the letter's own arm, which touches the neighbour's column
@@ -352,7 +352,7 @@ class AverageTest(unittest.TestCase):
         def draw(*glyphs: Glyph) -> list[bool]:
             print_ = _Print(0, line, "Ë", 38, 62, 27.0, False, base, center_x=50.0, glyphs=glyphs)
             drawn = average_shapes._draw_on_canvas(gray, print_, (255.0, 0.0))
-            rows = [average_shapes._compute_baseline_row() + (y - 140) * CANVAS_XHEIGHT_PX / 27 for y in (89, 65, 148)]
+            rows = [average_shapes.compute_baseline_row() + (y - 140) * CANVAS_XHEIGHT_PX / 27 for y in (89, 65, 148)]
             return [bool(drawn[round(row)].max() > 0.9) if row >= 0 else False for row in rows]
 
         self.assertEqual(draw(), [False, False, False])

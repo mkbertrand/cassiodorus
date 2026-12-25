@@ -26,7 +26,7 @@ import cv2
 import numpy as np
 
 from cassiodorus.shared.model import ALTERNATE_CODE_POINT_OFFSET
-from .average_shapes import ALTERNATE_SUFFIX, CANVAS_XHEIGHT_PX, _compute_baseline_row, _is_alternate, _Shape
+from .average_shapes import ALTERNATE_SUFFIX, CANVAS_XHEIGHT_PX, compute_baseline_row, _is_alternate, _Shape
 from .letter_outlines import _extract_glyph_bitmap
 
 SQUARE_X_HEIGHT_PX = CANVAS_XHEIGHT_PX ** 2  # canvas pixels
@@ -159,7 +159,7 @@ def _find_marks(text: str) -> tuple[int, int]:
     if not mark_count:
         return 0, 0
     foot_x_heights = MARK_FOOT_X_HEIGHTS[text[:1].isupper()]
-    return mark_count, int(_compute_baseline_row() - foot_x_heights * CANVAS_XHEIGHT_PX)
+    return mark_count, int(compute_baseline_row() - foot_x_heights * CANVAS_XHEIGHT_PX)
 
 
 def _drop_parts(mean: np.ndarray, bitmap: np.ndarray, piece_count: int, max_area: float, mark_count: int,
@@ -184,7 +184,7 @@ def _drop_neighbors_under_overhang(mean: np.ndarray, bitmap: np.ndarray) -> bool
     prints have in common when the same few letters always follow it (the round ones after an "f")."""
     _, labels, stats, _ = cv2.connectedComponentsWithStats(bitmap, connectivity=8)
     letter_idx = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    top_row = int(_compute_baseline_row() - MAX_NEIGHBOR_TOP_X_HEIGHTS * CANVAS_XHEIGHT_PX)
+    top_row = int(compute_baseline_row() - MAX_NEIGHBOR_TOP_X_HEIGHTS * CANVAS_XHEIGHT_PX)
     foot_columns = np.flatnonzero((labels[top_row:] == letter_idx).any(axis=0))
     if not len(foot_columns):
         return False
@@ -229,7 +229,7 @@ def _close_bowl(mean: np.ndarray, bitmap: np.ndarray, hole_count: int, bowl_rang
         return False
     outside = _find_outside(bitmap)
     ink_distance = cv2.distanceTransform(1 - bitmap, cv2.DIST_L2, 5)
-    bottom_row, top_row = (_compute_baseline_row() - x_heights * CANVAS_XHEIGHT_PX for x_heights in bowl_range)
+    bottom_row, top_row = (compute_baseline_row() - x_heights * CANVAS_XHEIGHT_PX for x_heights in bowl_range)
     for darkness in CLOSING_DARKNESS_STEPS:
         for hole in _find_holes(((mean >= darkness) | (bitmap > 0)).astype(np.uint8)):
             hole_rows = np.nonzero(hole.any(axis=1))[0]

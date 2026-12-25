@@ -13,7 +13,7 @@ from .average_shapes import (
     CANVAS_EM_PX,
     CANVAS_XHEIGHT_PX,
     UNITS_PER_EM,
-    _compute_baseline_row,
+    compute_baseline_row,
     _Shape,
 )
 
@@ -37,7 +37,7 @@ def _trace_outline(shape: _Shape) -> None:
     svg = subprocess.run(POTRACE_COMMAND, input=pbm, capture_output=True, check=True).stdout.decode()
     units_per_pixel = UNITS_PER_EM / CANVAS_EM_PX / TRACING_ENLARGEMENT  # font units per pixel of the bitmap
     # the baseline in potrace's coordinates (y up from the bottom)
-    baseline_y = height - _compute_baseline_row() * TRACING_ENLARGEMENT
+    baseline_y = height - compute_baseline_row() * TRACING_ENLARGEMENT
 
     def to_font_units(point: tuple[float, float]) -> tuple[float, float]:
         return ((point[0] / 10 - width / 2) * units_per_pixel, (point[1] / 10 - baseline_y) * units_per_pixel)

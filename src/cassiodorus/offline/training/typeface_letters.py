@@ -22,7 +22,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 from cassiodorus.shared.core.repository_paths import REPOSITORY_ROOT
-from cassiodorus.stages.font_loop.average_shapes import CANVAS_XHEIGHT_PX, _compute_baseline_row
+from cassiodorus.stages.font_loop.average_shapes import CANVAS_XHEIGHT_PX, compute_baseline_row
 from cassiodorus.stages.font_loop.letter_redrawing import CANVAS_REDUCTION_FACTOR, NETWORK_COLUMNS, NETWORK_ROWS
 
 TYPEFACES_FILE = REPOSITORY_ROOT / "corpus" / "training_typefaces.csv"
@@ -73,7 +73,7 @@ def draw_face(font_file: str) -> dict[str, np.ndarray]:
 def _draw_letter(font: ImageFont.FreeTypeFont, character: str) -> np.ndarray | None:
     """One letter; None when it is blank or does not fit."""
     size = NETWORK_COLUMNS * DRAWING_ENLARGEMENT, NETWORK_ROWS * DRAWING_ENLARGEMENT
-    baseline = round(_compute_baseline_row() / CANVAS_REDUCTION_FACTOR) * DRAWING_ENLARGEMENT
+    baseline = round(compute_baseline_row() / CANVAS_REDUCTION_FACTOR) * DRAWING_ENLARGEMENT
     left, top, right, bottom = font.getbbox(character, anchor="ls")
     side_margin, top_margin = MIN_SIDE_MARGIN_PX * DRAWING_ENLARGEMENT, MIN_TOP_MARGIN_PX * DRAWING_ENLARGEMENT
     if (right <= left or right - left > size[0] - 2 * side_margin or -top > baseline - top_margin
