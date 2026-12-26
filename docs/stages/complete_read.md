@@ -167,7 +167,8 @@ they say:
    engraving in the 1852 Missale has 74% and 0.9%; 421 pages with a frame or scattered print, 8% at most and 8.6% at
    least. The largest piece of real dirt on 784 pages covers 2.1% of its page, the smallest such picture 31%.
 6. The rest is no print: shadows of the gutter, the scan's edge, stains paler than half of the text's darkness, a
-   scanner's watermark. `PageImages.dirt` names a mask of it, so that nothing is dropped without a trace.
+   scanner's watermark. `PageImages.dirt` names a mask of it, so that nothing is dropped without a trace. The edges of
+   leaves that stage 4 found are in it already.
 
 On dev: 148 words read, 517 boxes widened, 1,623 pieces kept as images, 1,227 pieces of dirt; 13,360 → 13,237 errors on
 the core pages (0.982% → 0.973%), 38 pages better, 9 worse by 1 to 4 errors. On the 18 new books, which it was not tuned

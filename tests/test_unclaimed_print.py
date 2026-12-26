@@ -392,6 +392,20 @@ class LeftoversTest(unittest.TestCase):
         self.assertEqual(np.count_nonzero(cv2.imread(str(drawn.ws.root / got.images.dirt), 0)), 40 * 10 + 40 * 20)
         self._all_held(drawn, got)
 
+    def test_the_edges_that_stage_4_found_stay_dirt(self):
+        drawn = _Page(self, ROWS)
+        drawn.image[100:900, 20:26] = 120
+        drawn.image[100:900, 960:966] = 120
+        page = drawn.page()
+        edges = np.zeros((H, W), np.uint8)
+        edges[100:900, 20:26] = 255
+        cv2.imwrite(str(drawn.ws.root / "edges.png"), edges)
+        page = replace(page, images=replace(page.images, dirt="edges.png"))
+        page, done = drawn.claim(Reader(), page)
+        self.assertEqual((done.images, done.dirt), (0, 1))
+        dirt = cv2.imread(str(drawn.ws.to_absolute(page.images.dirt)), cv2.IMREAD_GRAYSCALE)
+        self.assertTrue(dirt[500, 22] == 255 and dirt[500, 962] == 255)
+
     def test_a_script_we_do_not_read_stays_a_picture(self):
         drawn, reader = _Page(self, ROWS), Reader()
         drawn.image[850:880, 300:314] = 30

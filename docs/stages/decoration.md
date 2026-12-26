@@ -1,7 +1,7 @@
 # Stage 4: Printed decoration and drop caps
 
 Code: `special_blocks/ornaments.py`, `special_blocks/find_dividers.py`, `special_blocks/rule_measurement.py`, `special_blocks/page_decoration.py`,
-`special_blocks/find_initials.py`, `special_blocks/title_letters.py`.
+`special_blocks/find_initials.py`, `special_blocks/title_letters.py`, `special_blocks/leaf_edges.py`.
 
 Tesseract's layout sees only text. On a decorated page (a missal's frames, a chapter's initial) it
 reads a frame's edges as "|", "I" or "`", an ornament as a block it cannot read, and a drop cap as a
@@ -114,6 +114,15 @@ than 10 lines; pages with fewer than 5 are skipped):
   dots, lines and frame within a line height of it, up to the next line of text. A drop cap inside one is part of it.
   A corner of the frame around the page is none: an upright and a level line longer than half the page end in it. (On 59
   pages of the Missale of 1852, 49 corners became pictures without this, and one took a line of text with it.)
+- **Edges of leaves** (`leaf_edges.py`): the edge of the page, the leaves below it, the fold in the gutter and the
+  scanner's bed leave narrow upright strips in the black-and-white page, whole or in pieces. They are no decoration.
+  Such a strip lies beyond all text in the outer 8% of the scan, is at most 2.5% of the page wide, at least 3 line
+  heights high and 5 times as high as wide. The sides of a frame around the page stay: a level line begins near them, or
+  the other side has one as long, or the rest of the frame stands within a line height of them (on one page of the
+  Missale a frame's outer line had broken off). So does a stroke that a reader drew beside a passage: it is short and
+  nearer to the text than to the scan's edge. The strips stay with the decoration until the misreads of it are dropped,
+  then they go into the page's `dirt` image. The rules take them from 243 of 2,000 pages of the training books, 59 of 937
+  dev pages and 68 of the Missale's 825, none of them print.
 
 Words read out of a picture's shading are known by what surrounds them: a printed word has paper around it. One read with
 less than 0.9 whose surroundings are darker than 70% of the brightest spot near it does not count as text here.
