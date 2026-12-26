@@ -25,6 +25,7 @@ import numpy as np
 
 from cassiodorus.shared.model import (TEXT_REGIONS, Book, Box, Glyph, Initial, Line, Word, find_enclosing_box,
                                       prepend_initial)
+from cassiodorus.shared.model.line_measures import measure_book_line_height, measure_page_line_height
 from cassiodorus.shared.text.lexicon import fold_word
 from cassiodorus.stages.special_blocks.find_initials import PICTURE_HEIGHT_PX, PICTURE_WIDTH_PX, Cap
 
@@ -60,6 +61,10 @@ MAX_SHARED_WIDTH_CAPITAL_SHARE = 0.5  # ...or its width with the next letter's: 
 # this share of its own usual one...
 MIN_CAPITAL_IN_CAP_SHARE = 0.5  # ...or the share of its box that lies in the drop cap's
 MIN_LETTERS_FOR_WIDTH = 5  # a letter's usual width is known from this many prints at least
+# a page whose lines are this many times as high as the book's is set in larger type, where the printer may set the
+# letter after a cap otherwise: that is told from at least this many of its own first words
+MIN_LARGE_TYPE_HEIGHT_RATIO = 1.25
+MIN_WORDS_FOR_CAPITAL_HABIT = 5
 HINT_WEIGHT = 2  # each read of a cap that names a letter adds this many times its book count
 
 
@@ -86,10 +91,11 @@ def assign_cap_letters(book: Book, caps: list[Cap], lexicons: list[frozenset[str
     box_by_line = {(c.page, c.line_id): c.box for c in caps}
     book = _drop_signs_read_from_caps(book, box_by_line)
     lines_beside = set(box_by_line)
-    letter_widths: dict[str, float] | None = _measure_letter_widths(book, lines_beside)
-    if _has_capital_after_caps(book, box_by_line, letter_widths):
-        letter_widths = None  # a capital beside a cap is then the line's own, also where it touches the cap
-    first_words = {(page.index, line.id): _part_read_cap(line.words[0], letter_widths,
+    letter_widths = _measure_letter_widths(book, lines_beside)
+    # None: a capital beside a cap is then the line's own, also where it touches the cap
+    widths_by_page = {page_idx: None if has_capital else letter_widths for page_idx, has_capital
+                      in _tell_capital_habit_by_page(book, box_by_line, letter_widths).items()}
+    first_words = {(page.index, line.id): _part_read_cap(line.words[0], widths_by_page.get(page.index),
                                                          box_by_line.get((page.index, line.id)))
                    for page in book.pages for region in page.regions for line in region.lines if line.words}
     counts = _count_words(book, lines_beside)
@@ -112,8 +118,8 @@ def assign_cap_letters(book: Book, caps: list[Cap], lexicons: list[frozenset[str
                     cap_idx = cap_by_line.get((page.index, line.id))
                     if cap_idx is not None and line.words and letters[cap_idx]:
                         line = _drop_read_cap(line, caps[cap_idx].box, letters[cap_idx])
-                        line = _drop_doubled_letter(line, letters[cap_idx], counts, lexicons, letter_widths,
-                                                    caps[cap_idx].box)
+                        line = _drop_doubled_letter(line, letters[cap_idx], counts, lexicons,
+                                                    widths_by_page[page.index], caps[cap_idx].box)
                         line = replace(_restore_capital(line, letters[cap_idx], counts, lexicons),
                                        initial=letters[cap_idx])
                         lettered_count += 1
@@ -207,15 +213,35 @@ def _measure_letter_widths(book: Book, skipped_lines: set[tuple[int, str]]) -> d
             if len(widths) >= MIN_LETTERS_FOR_WIDTH}
 
 
-def _has_capital_after_caps(book: Book, cap_box_by_line: dict[tuple[int, str], Box],
-                            letter_widths: dict[str, float]) -> bool:
-    """Whether the printer set the letter after a drop cap as a capital ("DEus"): so do most of the words beside the
-    caps begin, without those whose capital has too little ink to be printed there."""
-    first_words = [(line.words[0], cap_box_by_line[page.index, line.id])
-                   for page in book.pages for region in page.regions for line in region.lines
-                   if line.words and (page.index, line.id) in cap_box_by_line and line.words[0].text[:1].isalpha()]
-    own_words = [word for word, cap_box in first_words if not _has_inkless_capital(word, letter_widths, cap_box)]
-    return 2 * sum(word.text[0].isupper() for word in own_words) > len(own_words)
+def _tell_capital_habit_by_page(book: Book, cap_box_by_line: dict[tuple[int, str], Box],
+                                letter_widths: dict[str, float]) -> dict[int, bool]:
+    """Whether the printer set the letter after a drop cap as a capital, for each page with caps: told from the whole
+    book, but for pages in larger type from those alone, where they have enough words to tell. (A missal sets "DEus" in
+    its text, and "Quam" in the large type of its Canon.)"""
+    cap_pages = {page_idx for page_idx, _ in cap_box_by_line}
+    book_height = measure_book_line_height(book)
+    large_type_pages = {page.index for page in book.pages if page.index in cap_pages and
+                        measure_page_line_height(page, book_height) >= MIN_LARGE_TYPE_HEIGHT_RATIO * book_height}
+    own_words = _list_own_first_words(book, cap_box_by_line, letter_widths)
+    large_type_words = [word for page_idx, word in own_words if page_idx in large_type_pages]
+    has_capital = _are_mostly_capitalized([word for _, word in own_words])
+    has_capital_in_large_type = (_are_mostly_capitalized(large_type_words)
+                                 if len(large_type_words) >= MIN_WORDS_FOR_CAPITAL_HABIT else has_capital)
+    return {page_idx: has_capital_in_large_type if page_idx in large_type_pages else has_capital
+            for page_idx in cap_pages}
+
+
+def _list_own_first_words(book: Book, cap_box_by_line: dict[tuple[int, str], Box],
+                          letter_widths: dict[str, float]) -> list[tuple[int, Word]]:
+    """The first words beside the drop caps, with their pages, without those whose capital has too little ink to be
+    printed there."""
+    return [(page.index, line.words[0]) for page in book.pages for region in page.regions for line in region.lines
+            if line.words and (page.index, line.id) in cap_box_by_line and line.words[0].text[:1].isalpha()
+            and not _has_inkless_capital(line.words[0], letter_widths, cap_box_by_line[page.index, line.id])]
+
+
+def _are_mostly_capitalized(words: list[Word]) -> bool:
+    return 2 * sum(word.text[0].isupper() for word in words) > len(words)
 
 
 def _drop_signs_read_from_caps(book: Book, cap_box_by_line: dict[tuple[int, str], Box]) -> Book:
