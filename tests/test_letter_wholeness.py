@@ -46,6 +46,15 @@ def _mend(label: str, mean: np.ndarray, is_fraktur: bool = False) -> tuple[np.nd
 LEFT_STEM, RIGHT_STEM = ((-30, 0), (-30, 95), 16, 1.0), ((30, 0), (30, 95), 16, 1.0)
 
 
+def _draw_outlined(*extra: tuple[tuple[int, int], tuple[int, int], int, float]) -> np.ndarray:
+    """An "A" with a small bowl and white lines inside its strokes."""
+    mean = _draw(((-30, 0), (-5, 130), 24, 1.0), ((30, 0), (5, 130), 24, 1.0), ((-20, 40), (20, 40), 14, 1.0),
+                 ((-14, 80), (14, 80), 26, 1.0), *extra)
+    for start, end in (((-29, 10), (-25, 32)), ((-19, 62), (-15, 84)), ((29, 10), (25, 32)), ((19, 62), (15, 84))):
+        cv2.line(mean, *((MIDDLE + x, BASELINE_ROW - y) for x, y in (start, end)), 0.0, 3)
+    return mean
+
+
 class ExpectedShapeTest(unittest.TestCase):
     def test_pieces(self):
         for text, count in (("o", 1), ("i", 2), ("í", 2), ("ï", 3), ("é", 2), ("ấ", 3), ("ç", 2), ("fi", 3), (";", 2),
@@ -56,6 +65,35 @@ class ExpectedShapeTest(unittest.TestCase):
 
     def test_holes(self):
         self.assertEqual([count_expected_holes(text) for text in ("e", "é", "B", "å", "n", "ob")], [1, 1, 2, 2, 0, 2])
+
+
+class OrnamentedLettersTest(unittest.TestCase):
+    """The Missale's title is outlined; filling its cracks also filled the bowls of its "A" and "R"."""
+
+    def test_their_holes_stay(self):
+        mean = _draw_outlined()
+        bitmap, changed_count = _mend("A", mean)
+        self.assertEqual((_count(bitmap)[1], changed_count), (_count((mean >= 0.5).astype(np.uint8))[1], 0))
+
+    def test_a_worn_letter_among_plain_ones_is_mended(self):
+        shapes = {"A": _Shape("A", _draw_outlined(), 10, (MIDDLE - 60, MIDDLE + 60))}
+        shapes |= {letter: _Shape(letter, _draw(LEFT_STEM), 10, (MIDDLE - 60, MIDDLE + 60)) for letter in "IL"}
+        self.assertEqual(mend_letters(shapes), 1)
+        self.assertLess(_count(_extract_glyph_bitmap(shapes["A"]))[1], 4)
+
+    def test_what_stands_beside_them_goes_and_loose_ornament_within_stays(self):
+        beside, within = ((56, 60), (56, 72), 5, 1.0), ((0, 8), (0, 16), 5, 1.0)
+        plain, extended = (_mend("A", _draw_outlined(*extra))[0] for extra in ((), (beside, within)))
+        self.assertEqual(_count(extended)[0], _count(plain)[0] + 1)
+        self.assertTrue(extended[BASELINE_ROW - 12, MIDDLE])
+        self.assertFalse(extended[BASELINE_ROW - 66, MIDDLE + 56])
+
+    def test_one_drawn_anew_is_the_prints_again(self):
+        shape = _Shape("A", _draw(LEFT_STEM), 10, (MIDDLE - 60, MIDDLE + 60), sharpened=_draw_outlined())
+        with mock.patch.object(letter_wholeness, "_are_ornamented", return_value=True):
+            mend_letters({"A": shape})
+        np.testing.assert_array_equal(shape.mean, _draw_outlined())
+        self.assertIsNone(shape.sharpened)
 
 
 class MendedLetterTest(unittest.TestCase):

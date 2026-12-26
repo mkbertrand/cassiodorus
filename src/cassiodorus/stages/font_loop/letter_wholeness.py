@@ -17,6 +17,11 @@ A letter that a network drew anew (letter_redrawing.py) is all ink or paper, so 
 from the sharpened letter, and where that one has fewer faults in the end, it is the letter.
 
 Capitals of Fraktur are made of strokes that stand apart in some designs, and are only rid of specks.
+
+So are ornamented letters, as titles have them: outlined, with a white line inside each stroke, or with curls in their
+bowls. Each has many holes and loose parts, and none is a fault: filling its small holes as cracks also filled the bowls
+of the "A" and the "R" of "MISSALE ROMANUM". A font is ornamented when most of its letters have such holes; a worn
+letter of a plain one has one or two.
 """
 
 from __future__ import annotations
@@ -51,6 +56,9 @@ BOWL_RANGES_X_HEIGHTS = {"e": (0.3, 1.1), "a": (-0.1, 0.8)}
 # x-heights above the baseline: what stands above is the mark of a small letter, or of a capital
 MARK_FOOT_X_HEIGHTS = 0.92, 1.3
 JOIN_PROFILE_REACH_X_HEIGHTS = 0.15  # x-heights to either side of the path in which its ink is added up
+MIN_ORNAMENT_HOLES = 3  # holes beyond those of its kind that a letter of an ornamented typeface has...
+MIN_ORNAMENT_HOLE_AREA_SQUARE_X_HEIGHTS = 0.0005  # ...each at least this large...
+MIN_ORNAMENTED_LETTERS_SHARE = 0.5  # ...as this share of the font's letters have
 DRAWING_ENLARGEMENT = 4  # times the canvas that a join is drawn at, for its edges to be smooth
 
 # Latin letters and figures not named here have one piece and no hole; of other characters nothing is known
@@ -66,6 +74,8 @@ Pixel = tuple[int, int]  # row, column
 def mend_letters(shapes: dict[str, _Shape], is_fraktur: bool = False) -> int:
     """Mend the means of a font's letters before they are traced; how many were changed. A letter that was drawn anew
     (letter_redrawing.py) and has more faults even so than the one its prints give becomes that one."""
+    if _are_ornamented(shapes):
+        return sum([_clean_ornamented_letter(shape) for shape in shapes.values()])
     mended_count = 0
     for label, shape in shapes.items():
         has_changed = _mend_letter(shape, is_fraktur)
@@ -118,6 +128,43 @@ def count_expected_holes(text: str) -> int:
 def count_closed_holes(text: str) -> int:
     """How many holes these letters never lack in roman and italic type."""
     return sum(CLOSED_LETTERS.get(character, 0) for character in unicodedata.normalize("NFD", text))
+
+
+def _are_ornamented(shapes: dict[str, _Shape]) -> bool:
+    """Whether a font's letters are, by the holes that most of them have beyond those of their kind."""
+    min_area = MIN_ORNAMENT_HOLE_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX
+    has_ornament = []
+    for shape in shapes.values():
+        text = _spell_label(shape.label)
+        if text.isalpha() and count_expected_pieces(text) is not None:
+            _, areas = _label_paper(_extract_glyph_bitmap(shape))
+            hole_count = sum(area >= min_area for area in areas.values())
+            has_ornament.append(hole_count - count_expected_holes(text) >= MIN_ORNAMENT_HOLES)
+    return sum(has_ornament) > MIN_ORNAMENTED_LETTERS_SHARE * len(has_ornament)
+
+
+def _clean_ornamented_letter(shape: _Shape) -> bool:
+    """Take out specks, and small parts beside the letter, which are its neighbours': a loose part within it is of its
+    design. Whether there were any."""
+    if shape.sharpened is not None:  # drawn anew by a network that has learned plain type alone
+        shape.mean, shape.sharpened = shape.sharpened, None
+    bitmap = _extract_glyph_bitmap(shape)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(bitmap, connectivity=8)
+    if len(stats) < 3:
+        return False
+    left, top, width, height, area = stats.T
+    letter_idx = 1 + int(np.argmax(area[1:]))
+    is_beside = ((left + width <= left[letter_idx]) | (left >= left[letter_idx] + width[letter_idx])
+                 | (top + height <= top[letter_idx]) | (top >= top[letter_idx] + height[letter_idx]))
+    is_dropped = ((area <= MAX_NOISE_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX)
+                  | is_beside & (area <= MAX_LOOSE_PART_SHARE * np.count_nonzero(bitmap)))
+    is_dropped[[0, letter_idx]] = False
+    if not is_dropped.any():
+        return False
+    mean = shape.mean.copy()
+    _take_out(mean, bitmap, is_dropped[labels])
+    shape.mean = mean
+    return True
 
 
 def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:

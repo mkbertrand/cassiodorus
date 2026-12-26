@@ -80,6 +80,10 @@ One font per style, from every glyph the readers and the clusterer labelled with
    dot is joined to nothing. That left 4% with too many pieces. In simulated books the share of prints set with the
    right pieces and holes rose from 0.68 to 0.76 (pale scans 0.33 → 0.39, soft ones 0.84 → 0.91, few prints 0.60 →
    0.74), and the overlap with the true letters stayed as it was.
+   Ornamented letters, outlined or with a white line inside their strokes, have many holes and loose parts by design. A
+   font is one of them when more than half of its letters have three or more holes beyond those of their kind (every
+   letter of the Missale's two, none in its other fonts). Of these only specks go, and small parts beside the letter,
+   which are its neighbours': filling cracks had also filled the bowls of the "A" and "R" of "MISSALE ROMANUM".
    The letters are then made even among each other (`stages/font_loop/letter_evening.py`; the rules are in
    [fonts.md](../fonts.md)). A letter of an upright font whose stems lean, by up to 3°, is set upright. Capitals, figures,
    tall letters, short ones and those that hang below the line have a height each, told from where most of them end;
