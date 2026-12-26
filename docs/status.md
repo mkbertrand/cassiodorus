@@ -18,7 +18,7 @@ Last revised 2026-12-26.
   type's size. Tables are LaTeX tables of the printed size.
 - **Whole books.** Two are the test: the Missale Romanum of 1852 (825 pages, archive.org `10496511bsb`) and a Breviary of
   1888 (966 pages). `cassiodorus typeset` holds the finished PDF against the scan and lists print that is missing, added or
-  out of place. Of the Missale's 825 pages, print is missing on 134, added on 34 and displaced on 358 (152, 43 and 400
+  out of place. Of the Missale's 825 pages, print is missing on 115, added on 32 and displaced on 342 (152, 43 and 400
   on 2026-12-24). Most of the added ink is a false alarm on dark engravings and the binding.
 - **Models.** Release `models-v1` is on GitHub; `cassiodorus fetch-models` sets up `models/`.
 
@@ -29,13 +29,17 @@ pipeline to it.
 
 **Seen on whole books**, the most visible first:
 
+- a step back in the newest Missale: accents of "fí" lost in ten words, and a line that takes words from the one below (#54);
 - what `cassiodorus review` found in the Breviary: table headings printed sideways (#21), page numbers that run into the
   rule between an index's columns (#22), words and numerals misread (#23), letters that collide (#25), stray letters
   beside drop caps (#26);
 - what it found in the Missale: drop caps read as another letter (#30), corner rings and a cross in pieces (#31), the
   calendar of March and April (#32), accents lost under notes (#33);
 - in a calendar whose red lines are printed over black ones, entries are lost (the Missale, PDF page 34);
-- frames: corner vines read as letters, corners partly missing;
+- frames: corner vines read as letters, and rings lost at the corners (#31; a fix waits for its benchmark);
+- red initials under a staff of chant (a fix waits for its benchmark);
+- initials after a paragraph's number are found now, but the letter is often set a second time beside them (#52);
+- the outlined letters of the Missale's title: the white line inside them breaks and tops are cut (#53);
 - lines that mix two sizes of type are set in one (14 in the Missale);
 - small letters where the reader mixes cases in capitals ("CREDITAE"), and letter shapes in fonts with few prints;
 - in faint tables a 4 is read as 1, tables printed sideways on part of a page are not found, nor small ones of single letters
@@ -77,6 +81,9 @@ ink or with text on a tinted ground have not been seen. ALTO does not give the c
 | #21-#33 pages reviewed | faults seen on finished pages; each issue says what is fixed since |
 | #38-#45 speed | one slow or memory-hungry step each, with a measured baseline |
 | #46 italics, #47 letters printed once | open |
+| #49 pages printed sideways, #50 bold words and margin notes, #51 columns and footnotes | mostly mended; each issue says what is left |
+| #52 initials after a number | found; the doubled letters are left |
+| #53 outlined letters of a title, #54 lost accents of "fí" | open |
 
 ## Working economically
 
