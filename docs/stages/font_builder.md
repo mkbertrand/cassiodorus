@@ -101,8 +101,8 @@ One font per style, from every glyph the readers and the clusterer labelled with
    is left out until that is measured.
 4. **Space.** Every word gives one equation: its measured ink width equals the sum of its letters'
    ink widths plus their side bearings between them. Least squares (with a pull toward equal bearings
-   on symmetric letters, and toward half the font's usual gap for rare ones) gives each letter's left
-   and right bearing. It is solved five times, words that lie far off the last solution counting for less: letters cut
+   on symmetric letters, and for rare ones toward a tenth of the x-height or, in a font of capitals, half its usual gap)
+   gives each letter's left and right bearing. It is solved five times, words that lie far off the last solution counting for less: letters cut
    in the wrong place had given one face a full stop wider than its own width. The median remainder per letter pair
    becomes a kerning pair where it is large, though at most 0.3 x-heights, and its prints agree on it.
    What is added to all the gaps of a word, 0.05 em or more, is letterspacing and no bearing: it is taken off first, by

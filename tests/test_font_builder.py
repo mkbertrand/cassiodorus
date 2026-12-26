@@ -393,7 +393,7 @@ class SpacingTest(unittest.TestCase):
         rows, rhs = np.zeros((500, 8)), list(gaps)
         rows[np.arange(500), 4 + first] = 1.0
         rows[np.arange(500), second] = 1.0
-        prior = font_file.BEARING_PRIOR_PRINTS ** 0.5 * np.median(gaps) / 2
+        prior = font_file.BEARING_PRIOR_PRINTS ** 0.5 * 0.1 * font_file.XHEIGHT_EM * font_file.UNITS_PER_EM
         for i, label in enumerate(self.labels):
             if label in font_file.SYMMETRIC_LETTERS:
                 rows = np.vstack((rows, 3.0 * (np.eye(8)[i] - np.eye(8)[4 + i])))
@@ -446,10 +446,13 @@ class SpacingTest(unittest.TestCase):
         self.assertGreater(left[1] + right[1], 200)
 
     def test_a_letter_printed_once_stands_as_near_as_the_others(self):
-        """Pulled to a text's bearings, those of a narrow heading had made its line a twentieth too wide."""
+        """Pulled to a text's bearings, those of a narrow heading had made its line a twentieth too wide. In a font of
+        text the usual gap is that of the small letters, and a rare one is a capital or a figure."""
         first, second, gaps = np.array([0, 1, 2]), np.array([1, 2, 3]), np.array([12.0, 10.0, 14.0])
-        left, right = font_file._solve_bearings(first, second, gaps, self.labels)
+        left, right = font_file._solve_bearings(first, second, gaps, ["A", "B", "O", "V"])
         np.testing.assert_allclose(right[first] + left[second], gaps, atol=3)
+        left, right = font_file._solve_bearings(first, second, gaps, ["a", "b", "O", "V"])
+        self.assertGreater((right[first] + left[second]).min(), 25)
 
     def test_no_letters_and_no_gaps(self):
         self.assertEqual(font_file._measure_spacing([], {}).lsb, {})

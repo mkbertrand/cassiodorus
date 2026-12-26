@@ -131,9 +131,12 @@ def _solve_bearings(first: np.ndarray, second: np.ndarray, gaps: np.ndarray, lab
     table[np.diag_indices(2 * label_count)] = np.concatenate((pair_weights.sum(0), pair_weights.sum(1)))
     sums[:label_count] = np.bincount(second, weights=weights * gaps, minlength=label_count)
     sums[label_count:] = np.bincount(first, weights=weights * gaps, minlength=label_count)
-    # weak priors: symmetric letters have equal bearings; every bearing stays near half the font's usual gap. (With one
-    # value for all fonts, the letters of narrow headings, printed once or twice, stood too far apart.)
-    usual_bearing = float(np.median(gaps)) / 2 if len(gaps) else 0.1 * XHEIGHT_EM * UNITS_PER_EM
+    # weak priors: symmetric letters have equal bearings; every bearing stays near a tenth of the x-height or, in a font
+    # of capitals alone, half its usual gap: narrow headings are set closer. The usual gap of a text font is that of its
+    # small letters, and says little about its rare ones, which are capitals and figures.
+    usual_bearing = 0.1 * XHEIGHT_EM * UNITS_PER_EM
+    if len(gaps) and not any(label[0].islower() for label in labels):
+        usual_bearing = float(np.median(gaps)) / 2
     for i, label in enumerate(labels):
         if label[0] in SYMMETRIC_LETTERS and len(label) in (1, 1 + len(ALTERNATE_SUFFIX)):
             table[np.ix_((i, label_count + i), (i, label_count + i))] += 9.0 * np.array([[1.0, -1.0], [-1.0, 1.0]])
