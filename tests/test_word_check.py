@@ -137,10 +137,16 @@ class FirstReaderTest(unittest.TestCase):
     def prefers(self, first: str, second: str, nearer: float, listed=()) -> bool:
         return is_first_reading_printed(first, second, [0.2, 0.2 * (1 - nearer)], lambda w: w in listed)
 
-    def test_an_accent_or_a_figure_that_the_ink_shows(self):
-        for first, second in (("venç", "venc"), ("l'éther", "l'êther"), ("Łut,", "Lut,"), ("1.", "l."), ("4", "A")):
+    def test_a_figure_that_the_ink_shows(self):
+        for first, second in (("1.", "l."), ("4", "A")):
             self.assertTrue(self.prefers(first, second, 0.2), first)
             self.assertFalse(self.prefers(first, second, 0.02), first)
+
+    def test_an_accent_that_the_ink_shows(self):
+        """It weighs little in a whole word, so any lead is enough."""
+        for first, second in (("venç", "venc"), ("l'éther", "l'êther"), ("Łut,", "Lut,")):
+            self.assertTrue(self.prefers(first, second, 0.01), first)
+            self.assertFalse(self.prefers(first, second, -0.01), first)
         self.assertFalse(self.prefers("venc", "venç", 0.2))  # the first reader loses accents more often still
 
     def test_a_ligature_that_the_ink_shows(self):

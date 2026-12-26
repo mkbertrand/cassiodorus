@@ -240,14 +240,21 @@ Once the fonts are built, the word check takes whole words:
    the lists were mostly wrong.
 4. **Between the two readers.** Where they differ, fête is right seven times as often, so Tesseract's word returns only
    for a reason that the two are known to give. It must have been read with a confidence of 0.7 or more. If the words
-   differ in accents alone, or in a figure read as a letter ("1." and "l."), its word must be nearer by 8%; if they
-   differ in other letters, it must stand in a word list where fête's does not ("cloaks" and
-   "eloaks"), and be at most 10% farther. Accents that only Tesseract saw return so, never those that only fête saw.
+   differ in accents alone, it is enough that its word is nearer at all; if they differ in a figure read as a letter
+   ("1." and "l."), it must be nearer by 8%; if they differ in other letters, it must stand in a word list where fête's
+   does not ("cloaks" and "eloaks"), and be at most 10% farther. Accents that only Tesseract saw return so, never those
+   that only fête saw.
 
 On 28 training books (8 pages each) the readers differ on 1,090 words of which one is right: fête's 956 times,
 Tesseract's 134. The rule mends 48 of these and breaks 6, about the same on either half of the books; the error rate of
 13 books fell and none rose (all pages 2.707% → 2.692%). On dev, with a doubled letter beside initials gone too,
 0.657% → 0.649%: 21 books better, 4 worse, the most by 0.012 points.
+
+Accents had to be nearer by 8% too until 2026-12-26. But an accent weighs little in a whole word, and letters that stand
+a little off their places weigh more. On 64 training books there are 1,014 words that the readers accent differently and
+of which one is right. The 8% mended 156 and broke 15; nearer at all mends 562 and breaks 26. Most of these are the
+length marks of one Latin schoolbook; without it, it is 113 and 15 against 177 and 26. Several of the broken ones have
+an accent in the scan that the transcription lacks. Comparing the accented letters alone did no better (179 and 23).
 
 With the fonts built, against the same runs without the check (2026-12-22):
 

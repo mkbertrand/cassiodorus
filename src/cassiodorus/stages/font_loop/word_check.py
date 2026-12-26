@@ -67,7 +67,8 @@ LEAD_DISCOUNT_PER_LOG_RATIO = 0.02
 MIN_ACCENT_LOSS_LEAD_SHARE = 0.2
 # confidence that the first reader's word needs to be asked about where the second's differs
 MIN_FIRST_READER_CONFIDENCE = 0.7
-# share by which it must come nearer when only accents, digits or a ligature differ
+# share by which it must come nearer when only digits or a ligature differ. An accent weighs little in a whole word, and
+# the second reader drops them: there it is enough that it comes nearer at all
 MIN_FIRST_READER_LEAD_SHARE = 0.08
 # share by which a reading that the word lists know may be farther than one that they do not
 MAX_KNOWN_WORD_LAG_SHARE = 0.1
@@ -316,10 +317,10 @@ def is_first_reading_printed(first: str, second: str, distances: list[float], is
     if not all(map(math.isfinite, distances)) or distances[0] <= 0:
         return False
     lead = (distances[0] - distances[1]) / distances[0]
-    if (_is_accent_variant(first, second) or _is_digit_variant(first, second)
-            or _is_ligature_variant(first, second)):
-        if lead > MIN_FIRST_READER_LEAD_SHARE:
-            return True
+    if _is_accent_variant(first, second) and lead > 0:
+        return True
+    if (_is_digit_variant(first, second) or _is_ligature_variant(first, second)) and lead > MIN_FIRST_READER_LEAD_SHARE:
+        return True
     (first_word, *more_first), (second_word,
                                 *more_second) = _split_into_words(first) or [""], _split_into_words(second) or [""]
     return (not more_first and not more_second and len(first_word) >= MIN_LISTED_WORD_LETTERS
