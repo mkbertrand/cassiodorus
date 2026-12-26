@@ -611,6 +611,100 @@ class MissedTitleLetterTest(unittest.TestCase):
         self.assertLess(layer.box.bottom, 600)  # it holds the drop cap alone
 
 
+class LowCapTest(unittest.TestCase):
+    """Two lines of small type, 34 pixels apart: an initial beside them is 1.5 line heights tall."""
+
+    def draw_text(self, cap_x: int = 100, second_row_y: int = 239) -> tuple[np.ndarray, list[tuple[Box, str, float]]]:
+        img = np.full((1200, 900), 255, np.uint8)
+        words = []
+        for x0, y0 in ((cap_x + 60, 205), (cap_x + 60, second_row_y - 4), (100, 273), (100, 307)):
+            for x in range(x0, x0 + 560, 140):
+                for letter_x in range(x, x + 110, 22):
+                    cv2.rectangle(img, (letter_x, y0 + 8), (letter_x + 14, y0 + 26), 0, -1)
+                words.append((Box(x, y0, 110, 32), "verba", 0.95))
+        return img, words
+
+    def find_caps(self, img: np.ndarray, words: list[tuple[Box, str, float]]) -> list[Box]:
+        return find_decoration(img, LH, words, []).caps
+
+    def add_number(self, img: np.ndarray, words: list[tuple[Box, str, float]], text: str = "1.") -> None:
+        cv2.rectangle(img, (100, 213), (116, 231), 0, -1)
+        words.append((Box(100, 207, 17, 30), text, 0.95))
+
+    def test_a_cap_at_the_columns_edge(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (100, 207), (144, 266), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [Box(100, 207, 45, 60)])
+
+    def test_it_reaches_into_the_second_line(self):
+        img, words = self.draw_text(second_row_y=255)
+        cv2.rectangle(img, (100, 207), (144, 262), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [])
+
+    def test_a_cap_after_its_paragraphs_number(self):
+        img, words = self.draw_text(cap_x=135)
+        cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [])  # nothing starts where it does
+        for text, count in (("1.", 1), ("I.", 1), ("in", 0)):
+            numbered_img, numbered_words = img.copy(), words.copy()
+            self.add_number(numbered_img, numbered_words, text)
+            self.assertEqual(len(self.find_caps(numbered_img, numbered_words)), count, text)
+
+    def test_the_number_starts_where_lines_do(self):
+        img, words = self.draw_text(cap_x=235)
+        cv2.rectangle(img, (235, 207), (279, 266), 0, -1)
+        cv2.rectangle(img, (200, 213), (216, 231), 0, -1)
+        words.append((Box(200, 207, 17, 30), "1.", 0.95))
+        words = [(box, text, confidence) for box, text, confidence in words if box.y < 260 or box.x > 300]
+        self.assertEqual(self.find_caps(img, words), [])
+
+    def test_letters_of_two_lines_that_touch_in_a_thin_place(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (100, 207), (144, 230), 0, -1)
+        cv2.rectangle(img, (120, 230), (126, 244), 0, -1)
+        cv2.rectangle(img, (100, 244), (144, 266), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [])
+
+    def test_a_blot_in_a_word_is_no_cap(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (100, 207), (144, 266), 0, -1)
+        touched_word = Box(40, 238, 65, 32)
+        self.assertEqual(self.find_caps(img, [*words, (touched_word, "verba", 0.3)]), [])
+        self.assertEqual(len(self.find_caps(img, [*words, (touched_word, "1D", 0.3)])), 1)  # a number and the cap
+
+    def test_words_stand_beside_a_cap(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (100, 207), (144, 266), 0, -1)
+        self.assertEqual(self.find_caps(img, [w for w in words if w[0].y > 260 or w[0].x > 400]), [])
+
+    def test_two_halves_of_a_letter_are_one_cap(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (95, 207), (118, 266), 0, -1)
+        cv2.rectangle(img, (123, 207), (146, 266), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [Box(95, 207, 52, 60)])
+
+    def test_a_word_after_the_number_that_took_the_cap_in(self):
+        img, words = self.draw_text(cap_x=135)
+        cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
+        self.add_number(img, words)
+        first_box = Box(135, 205, 170, 62)
+        words = [(first_box, "Qverba", 0.95) if b == Box(195, 205, 110, 32) else (b, t, c) for b, t, c in words]
+        lines = [Line(f"l{y}", Box(100, y, 660, 32), sorted((Word(t, b, c) for b, t, c in words
+                                                              if abs(b.y - y) < 4), key=lambda w: w.box.x))
+                 for y in (205, 235, 273, 307)]
+        lines += [Line(f"k{k}", Box(100, 700 + 40 * k, 110, 40), [Word("verba", Box(100, 700 + 40 * k, 110, 32), 0.9)])
+                  for k in range(9)]
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("gray.png", "bilevel.png"):
+                cv2.imwrite(str(Path(tmp) / name), img)
+            page = Page(0, 900, 1200, 300.0, PageImages("gray.png", "gray.png", "bilevel.png"),
+                        regions=[Region("text", RegionType.TEXT, Box(100, 200, 700, 860), lines=lines)])
+            got, caps, _ = decorate_page(page, LH, SimpleNamespace(read=lambda *_: None, candidates=lambda _: []),
+                                         Workspace(Path(tmp)))
+        self.assertEqual([cap.box for cap in caps], [Box(135, 207, 45, 60)])
+        self.assertEqual(got.regions[0].lines[0].words[1].box, Box(195, 213, 103, 19))
+
+
 class SwallowedCapTest(unittest.TestCase):
     """A word beside a drop cap whose box, as it was read, reaches over the cap."""
 

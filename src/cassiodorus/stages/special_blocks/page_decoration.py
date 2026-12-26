@@ -35,7 +35,8 @@ from cassiodorus.shared.model.ink_claims import MAX_SPECK_INK_SQUARE_LINE_HEIGHT
 from cassiodorus.shared.model.line_measures import measure_page_line_height
 from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .find_initials import Cap, make_cap_picture
-from .ornaments import MAX_CAP_HEIGHT_LINE_HEIGHTS, Decoration, find_decoration
+from .ornaments import (MAX_CAP_HEIGHT_LINE_HEIGHTS, MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS, PARAGRAPH_NUMBER_PATTERN,
+                        Decoration, find_decoration)
 from .rule_measurement import find_printed_rules
 from .title_letters import take_in_missed_letters
 
@@ -272,7 +273,9 @@ def _find_swallowed_initials(line: Line, stats: np.ndarray, line_height: float) 
     swallowed = {}
     for word_idx, word in enumerate(line.words):
         word_box, letter_count = word.box, sum(c.isalpha() for c in word.text)
-        tall_pieces = np.flatnonzero((h >= MIN_TAKEN_CAP_HEIGHT_LINE_HEIGHTS * line_height)
+        is_after_number = word_idx > 0 and PARAGRAPH_NUMBER_PATTERN.fullmatch(line.words[word_idx - 1].text)
+        min_cap_height = MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS if is_after_number else MIN_TAKEN_CAP_HEIGHT_LINE_HEIGHTS
+        tall_pieces = np.flatnonzero((h >= min_cap_height * line_height)
                                      & (h <= MAX_CAP_HEIGHT_LINE_HEIGHTS * line_height)
                                      & (x <= word_box.x + 0.25 * word_box.w)
                                      & (x + w - word_box.x >= MIN_TAKEN_CAP_WIDTH_SHARE * w) & (x + w < word_box.right)

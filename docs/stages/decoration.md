@@ -53,6 +53,13 @@ than 10 lines; pages with fewer than 5 are skipped):
   at most, the Missale's caps 26% at least; beside a corner there is no word.) On 784 pages of the Missale these rules
   took 145 more pieces for caps, 132 of them rightly, and lost none of the 3,851 found before; ten of the others are parts
   of large ornaments and stay in the image, in three a letter touches another line's.
+  In small type an initial of two lines is not that tall: 1.5 line heights in the Missale's rubrics. A letter of 1.35 or
+  more is a cap too when it reaches the middle of the second row beside it, and stands at the column's edge or right
+  after a paragraph's number that does ("1. SAcerdos"). Letters of two lines that touch look alike but for one thing:
+  they are joined in a thin place, while an initial has a stroke at least 0.24 line heights broad all the way down (on 38
+  pages of the Missale 0.29 and more against 0.19 and less). Nor does a word run into an initial from the left, as it does
+  into a blot. Two tall pieces side by side are one letter, for pale ink leaves an M in halves. On those 38 pages 26 more
+  initials are found, all rightly; on 116 dev and training books, which have few initials, nothing changes.
 - **Ornaments**: the other blobs, except those inside a line of three or more words and at most 3.6 times as tall as the
   words beside them (handwriting, a primer's capitals; a frame's corner that was read as "C" is 4 to 6 times as tall as
   the title beside it, and on 34 pages of the Missale it was lost to such a letter; a flower only 3.2 times as tall is
