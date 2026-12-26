@@ -74,7 +74,7 @@ class SlantStyles:
         size_by_line |= headings.size_by_line
         log.info("font loop: type of %s pixels, %d founts of capitals for headings",
                  ", ".join(f"{s.height:.1f}" for s in sizes) or "unknown", len(set(fount_by_line.values())))
-        slants, weights = _measure_words(book, workspace, self.workers)
+        slants, weights, strokes = _measure_words(book, workspace, self.workers)
         words = _collect_text_words(book)
         xheights = _measure_line_xheights(book)
 
@@ -92,7 +92,7 @@ class SlantStyles:
                          for page in book.pages]
         # a heading that looks like the capitals of the text, or like none, is not bold
         sorted_words = {id(word) for line, word in words if id(line) in headings.size_by_line} | set(fount_by_word)
-        bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in sorted_words},
+        bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in sorted_words}, strokes,
                                size_by_word, policy.min_support) - sorted_words - italic
         has_italic = len(italic) >= policy.min_support
         has_bold = has_bold_face([line for lines in lines_by_page for line in lines], bold, len(weights),
@@ -164,9 +164,10 @@ def measure_word_slant(ink: np.ndarray) -> float:
     return float(TRIED_SLANTS_DEG[int(np.argmax(sharpness))])
 
 
-def _measure_words(book: Book, workspace: Workspace, workers: int = 1) -> tuple[dict[int, float], dict[int, float]]:
-    """Slant, and stroke width over x-height, of every text word with enough letters, by id(). A large book's
-    pages are shared among processes: the work is many small steps that hold Python's lock."""
+def _measure_words(book: Book, workspace: Workspace,
+                   workers: int = 1) -> tuple[dict[int, float], dict[int, float], dict[int, float]]:
+    """Slant, stroke width over x-height, and stroke width in pixels, of every text word with enough letters, by id(). A
+    large book's pages are shared among processes: the work is many small steps that hold Python's lock."""
     xheights = _measure_line_xheights(book)
     pages = [(page, [(word, xheights.get(id(line), 0.0)) for region in page.regions
                      if region.type in TEXT_REGIONS and region.fallback_image is None
@@ -176,6 +177,7 @@ def _measure_words(book: Book, workspace: Workspace, workers: int = 1) -> tuple[
     jobs = ((str(workspace.to_absolute(page.images.bilevel)), [word.box for word, _ in words]) for page, words in pages)
     slants: dict[int, float] = {}
     weights: dict[int, float] = {}
+    strokes: dict[int, float] = {}
 
     def gather(results: Iterable[list[tuple[float, float]] | None]) -> None:
         for (_, words), measured in zip(pages, results):
@@ -183,13 +185,14 @@ def _measure_words(book: Book, workspace: Workspace, workers: int = 1) -> tuple[
                 slants[id(word)] = slant
                 if xheight > 0:
                     weights[id(word)] = stroke / xheight
+                    strokes[id(word)] = stroke
 
     if workers > 1 and sum(len(words) for _, words in pages) >= MIN_WORDS_FOR_PROCESSES:
         with create_process_pool(workers, _share_nothing) as pool:
             gather(run_in_order(pool, _measure_page, jobs, 2 * workers))
     else:
         gather(map(_measure_page, jobs))
-    return slants, weights
+    return slants, weights, strokes
 
 
 def _measure_page(job: tuple[str, list[Box]]) -> list[tuple[float, float]] | None:

@@ -22,15 +22,27 @@ they count only where they are fewer than the words with two or more stems that 
 1852 Missale they were 307 of 355, and gave it an italic font of upright letters.
 
 Bold (`stages/font_loop/bold_words.py`) is told by the width of a word's strokes: twice its ink over the length of its
-outline, as a share of the x-height, against what is usual for its size of type and its page. How heavy bold is
-differs: 1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings ("Ad Sextam.")
-a fixed limit of 1.4 missed. The words of plain text spread by 4 to 6%, so a bold one is 4.5 of the book's own spreads
-heavier than usual, and as one in thousands is so by chance, bold is a stretch of words with six letters or more. The
-book has a bold face when these are at least 20 words, and either 0.2% of the book's or a hundred in lines that are
-bold from end to end; then whole lines nearer to their weight than to the text's are bold too. (A share alone fails
-long books: the station lines of the 1852 Missale, "Statio ad sanctam Mariam majorem.", are 565 bold words among
-286,227, ten too few.) In books without bold type at most 0.4% of the words are taken for it, while the headings of
-those with it (Canada, the Catalan ordinances, the Marburg newspaper) are bold. Small capitals are not told apart yet.
+outline. What counts is how far it is above the usual width for the word's size of type and page, both in itself and as a
+share of the x-height, whichever is less. (Small type has thick strokes for its height: with the share alone, 110 words
+of a dev book's running heads and verses and 117 of another's captions were bold.) Then a word is compared with what its
+letters usually weigh and with the 40 plain words around it. That leaves the words of plain text spreading by 3 to 5%
+instead of 4 to 7%.
+
+How heavy bold is differs: 1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings
+("Ad Sextam.") a fixed limit of 1.4 missed. So a bold word is 5 of the book's own spreads heavier than usual, and 4 of its
+page's, and as chance makes some, bold is a stretch of words with six letters or more. The book has a bold face when
+these are at least 20 words, and either 0.2% of the book's or a hundred in lines that are bold from end to end. Then the
+words beside a bold stretch, and whole lines, are bold too when they are nearer to its weight than to the text's. (A
+share alone fails long books: the station lines of the 1852 Missale, "Statio ad sanctam Mariam majorem.", are 565 bold
+words among 286,227, ten too few.)
+
+The transcriptions of the German text archive mark bold type. In 11 dev books that have one, 392 of the 518 bold words
+are found, and 53 others are taken for bold, most of them page numbers behind the headwords of an index: figures cannot
+be measured. (With the share of the x-height and 4.5 spreads alone it was 333 and 306.) In the 14 training books it is
+231 of 559, and 58 others; 244 of these are the headwords of a dictionary that are hardly heavier than its text. In a
+twelfth dev book the transcription leaves out most of what is bold in print. On its page of titles 42% of the words
+are bold, which is why a page's weight is measured on its plain words alone (beyond half that fails). Small capitals are
+not told apart yet.
 Stage 9 falls back to FreeSerif Italic or Bold for a letter the style's font lacks.
 
 **Sizes** (`stages/font_loop/type_sizes.py`). Metal type is cut for each size: the Missale's small print has other
