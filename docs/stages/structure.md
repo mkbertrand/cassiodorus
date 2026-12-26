@@ -37,6 +37,11 @@ have the same longer words at the same height, and 60% of them agree, all get th
 puts such blocks right: of two blocks about equally wide and over each other, the upper one comes first. Blocks side by
 side keep layout's order, and so does a block across two columns: moving those spoiled a newspaper (0.87% → 4.49%). Two
 dev pages and four of the new books' changed, no book got worse (dev 3.453% → 3.447%, Marinetti 1.38% → 0.61%).
+A printed upright rule says more: where running text stands on both sides of one, everything left of it is read before
+anything right of it. A level rule across it ends the columns, as between two articles of a newspaper. And footnotes, in
+type at most 0.94 times as high as the text above them and parted from it by a level rule, still wait for the text of
+the next column. On the Missale 24 of 825 pages change, where a large initial or a heading had cut the left column in
+two; of the 133 dev, newer and training books five pages of four books do.
 Before that, lines that layout tore in two are made whole (`join_split_lines`): a block of one line that stands inside
 another block, level with exactly one of its lines, about as high, and at most two line heights beside it. Left alone,
 the piece is read before or after the whole column. A side note stands outside the column, a table's figures farther off. Nothing is joined across a printed upright rule.

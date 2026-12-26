@@ -14,9 +14,8 @@ from cassiodorus.offline.evaluation.gold_text import (
     build_wikisource_gold,
     convert_wikitext_to_text,
 )
-from cassiodorus.shared.model import (FURNITURE_REGIONS, Book, Box, Line, Page, PageImages, Region, RegionType, Rule,
-                                      Word,
-                                       find_enclosing_box)
+from cassiodorus.shared.model import (FURNITURE_REGIONS, Book, Box, Glyph, Line, Page, PageImages, Region, RegionType,
+                                      Rule, Word, find_enclosing_box)
 from cassiodorus.stages.structure.page_furniture import arrange_regions, mark_furniture
 from cassiodorus.stages.structure.reading_order import cut_apart, join_split_lines, order_columns
 from cassiodorus.stages.structure.side_notes import place_side_notes
@@ -193,6 +192,49 @@ class FurnitureTest(unittest.TestCase):
         left, right, across = Box(100, 300, 800, 900), Box(1000, 300, 800, 900), Box(100, 1300, 1700, 400)
         self.assertEqual(read(left, across, right), [left, across, right])
         self.assertEqual(read(right, left), [right, left])
+
+    def read_beside_rules(self, blocks: dict[str, tuple[Box, int]], rules: list[Rule],
+                          letters_per_line: int = 30) -> str:
+        """The names of the blocks, each a box and the height of its small letters, in the order they are read."""
+        regions = []
+        for order, (name, (box, letter_height)) in enumerate(blocks.items()):
+            lines = [Line(f"{name}{y}", Box(box.x, y, box.w, 40), [
+                Word("n" * letters_per_line, Box(box.x, y, box.w, 40), 0.9, glyphs=[
+                    Glyph("n", Box(box.x, y, 20, letter_height), 0.9)])]) for y in range(box.y, box.bottom, 60)]
+            regions.append(Region(name, RegionType.TEXT, box, lines, reading_order=order))
+        page = Page(0, 2000, 3000, 300.0, PageImages("m.png"), regions=regions, rules=rules)
+        return "".join(r.id for r in sorted(order_columns(page)[0].regions, key=lambda r: r.reading_order))
+
+    def test_what_stands_left_of_a_printed_rule_is_read_first(self):
+        column_rule = Rule(990, 300, 995, 2700, 3)
+        blocks = {"a": (Box(100, 300, 850, 400), 20), "R": (Box(1030, 300, 850, 2400), 20),
+                  "b": (Box(100, 800, 850, 1000), 20), "c": (Box(300, 1900, 400, 40), 20)}
+        self.assertEqual(self.read_beside_rules(blocks, [column_rule]), "abcR")
+        self.assertEqual(self.read_beside_rules(blocks, []), "aRbc")
+        self.assertEqual(self.read_beside_rules(blocks, [Rule(300, 2720, 1700, 2720, 3)]), "aRbc")
+        self.assertEqual(self.read_beside_rules(blocks, [column_rule], letters_per_line=8), "aRbc")  # a table's cells
+        self.assertEqual(self.read_beside_rules(blocks, [Rule(990, 300, 995, 700, 3)]), "aRbc")  # beside "a" alone
+
+    def test_a_rule_across_the_columns_ends_them(self):
+        column_rule = Rule(990, 300, 995, 2700, 3)
+        blocks = {"a": (Box(100, 300, 850, 1000), 20), "R": (Box(1030, 300, 850, 1000), 20),
+                  "b": (Box(100, 1500, 850, 1000), 20), "S": (Box(1030, 1500, 850, 1000), 20)}
+        self.assertEqual(self.read_beside_rules(blocks, [column_rule]), "abRS")
+        self.assertEqual(self.read_beside_rules(blocks, [column_rule, Rule(100, 1400, 1880, 1400, 3)]), "aRbS")
+        self.assertEqual(self.read_beside_rules(blocks, [column_rule, Rule(100, 1400, 1000, 1400, 3)]), "abRS")
+        swapped_blocks = {name: blocks[name] for name in "aRSb"}
+        self.assertEqual(self.read_beside_rules(swapped_blocks, [column_rule, Rule(100, 1400, 1880, 1400, 3)]), "aRbS")
+
+    def test_footnotes_wait_for_the_text_of_the_next_column(self):
+        rules = [Rule(990, 300, 995, 2700, 3), Rule(100, 1400, 950, 1400, 3)]
+        for name, note_box in (("whole lines", Box(100, 1500, 850, 400)), ("a short one", Box(100, 1500, 300, 40))):
+            with self.subTest(name):
+                blocks = {"a": (Box(100, 300, 850, 1000), 20), "R": (Box(1030, 300, 850, 2300), 20),
+                          "n": (note_box, 18)}
+                self.assertEqual(self.read_beside_rules(blocks, rules), "aRn")
+                self.assertEqual(self.read_beside_rules(blocks, rules[:1]), "anR")  # no rule above it
+                blocks["n"] = (note_box, 20)
+                self.assertEqual(self.read_beside_rules(blocks, rules), "anR")  # the next article
 
     def test_a_block_that_others_stand_between_is_cut_apart(self):
         """The top of a page and a mark at its foot, made one block by layout and read last."""

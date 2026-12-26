@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import pairwise
+from statistics import median
 
 from cassiodorus.shared.model import TEXT_REGIONS, Box, Line, Page, Region, Rule, find_enclosing_box
 
@@ -18,16 +20,35 @@ MIN_MAX_SPLIT_GAP_LINE_HEIGHTS = (-0.3,
                                   # apart)
                                   2.0)
 
+# an upright rule stands between two columns when on each side of it a block of running text has this many lines...
+MIN_LINES_BESIDE_COLUMN_RULE = 4
+MIN_LETTERS_PER_COLUMN_LINE = 15  # ...with this many letters each, on average; a table's cells have fewer
+MAX_REACH_OVER_RULE_BLOCK_WIDTHS = 0.05  # a block on one side of a rule reaches over it by at most this much
+MIN_CROSSING_PAGE_WIDTHS = 0.1  # a level rule that ends the columns goes on this far on both sides of the upright one
+MAX_FOOTNOTE_TYPE_RATIO = 0.94  # height of the small letters under a level rule, as a share of those above, at most
+SMALL_LETTERS = frozenset("acemnorsuvwxzæœ")  # letters without a part above or below the others
+
 
 def order_columns(page: Page) -> tuple[Page, int]:
-    """The page with no text block read before one that stands above it in the same column, and how many blocks
-    moved. Blocks side by side keep the order layout gave them."""
+    """The page with no text block read before one that stands above it in the same column, or before one on the left
+    of a rule printed between it and the next column; and how many blocks moved. Other blocks side by side keep the
+    order layout gave them."""
     ordered = sorted(page.regions, key=lambda r: (r.reading_order is None, r.reading_order or 0))
     text_places = [i for i, r in enumerate(ordered) if _is_text(r)]
     remaining, sorted_blocks = [ordered[i] for i in text_places], []
+    column_rules = _find_column_rules(remaining, page)
+    # the text goes on in the next column before the footnotes under this one
+    footnote_ids = {r.id for r in remaining if column_rules and _is_footnote(r, remaining, page.rules)}
+
+    def is_read_before(a: Region, b: Region) -> bool:
+        return _is_above(a.box, b.box) or (a.id not in footnote_ids
+                                           and any(_is_left_of(a.box, rule) and _is_right_of(b.box, rule)
+                                                   for rule in column_rules))
+
     while remaining:
-        # the first block with none above it still to come; the topmost one always qualifies
-        first = next(r for r in remaining if not any(_is_above(o.box, r.box) for o in remaining if o is not r))
+        # the first block with none still to come that is read before it
+        first = next((r for r in remaining if not any(is_read_before(o, r) for o in remaining if o is not r)),
+                     remaining[0])
         sorted_blocks.append(first)
         remaining.remove(first)
     moved_count = sum(ordered[i] is not r for i, r in zip(text_places, sorted_blocks))
@@ -116,6 +137,56 @@ def _is_above(a: Box, b: Box) -> bool:
     if a.y + a.h / 2 >= b.y + b.h / 2 or a.bottom - b.y > MAX_STACKED_OVERLAP_SHARE * min(a.h, b.h):
         return False
     return _is_same_column(a, b)
+
+
+def _find_column_rules(blocks: list[Region], page: Page) -> list[Rule]:
+    """The upright rules with running text on both sides, each cut where a level rule across it ends the columns."""
+    text_boxes = [r.box for r in blocks if _is_running(r) and len(r.lines) >= MIN_LINES_BESIDE_COLUMN_RULE
+                  and sum(c.isalpha() for ln in r.lines for c in ln.text) >= MIN_LETTERS_PER_COLUMN_LINE * len(r.lines)]
+    min_reach = MIN_CROSSING_PAGE_WIDTHS * page.width
+    column_rules = []
+    for rule in page.rules:
+        if not rule.upright:
+            continue
+        x, top, bottom = (rule.x0 + rule.x1) / 2, min(rule.y0, rule.y1), max(rule.y0, rule.y1)
+        crossings = sorted((level.y0 + level.y1) / 2 for level in page.rules if not level.upright
+                           and min(level.x0, level.x1) <= x - min_reach and max(level.x0, level.x1) >= x + min_reach
+                           and top < (level.y0 + level.y1) / 2 < bottom)
+        column_rules += [replace(rule, y0=start, y1=end) for start, end in pairwise([top, *crossings, bottom])]
+    return [rule for rule in column_rules if any(_is_left_of(b, rule) for b in text_boxes)
+            and any(_is_right_of(b, rule) for b in text_boxes)]
+
+
+def _is_footnote(region: Region, blocks: list[Region], rules: list[Rule]) -> bool:
+    """Whether a block stands under a level rule in its column, in smaller type than the text above that."""
+    box = region.box
+    rule_heights = [(rule.y0 + rule.y1) / 2 for rule in rules if not rule.upright
+                    and min(rule.x0, rule.x1) < box.right and max(rule.x0, rule.x1) > box.x]
+    # the last line of a note may be short: it stands under what covers half its own width
+    blocks_above = [o for o in blocks
+                    if min(o.box.right, box.right) - max(o.box.x, box.x) >= MIN_SAME_COLUMN_SHARE * box.w
+                    and any(o.box.y + o.box.h / 2 < y < box.y + box.h / 2 for y in rule_heights)]
+    size = _measure_small_letters(region)
+    size_above = _measure_small_letters(max(blocks_above, key=lambda o: o.box.bottom)) if blocks_above else None
+    return size is not None and size_above is not None and size <= MAX_FOOTNOTE_TYPE_RATIO * size_above
+
+
+def _measure_small_letters(region: Region) -> float | None:
+    heights = [g.box.h for ln in region.lines for w in ln.words for g in w.glyphs if g.text in SMALL_LETTERS]
+    return median(heights) if heights else None
+
+
+def _is_left_of(block: Box, rule: Rule) -> bool:
+    return _is_beside(block, rule) and block.right <= max(rule.x0, rule.x1) + MAX_REACH_OVER_RULE_BLOCK_WIDTHS * block.w
+
+
+def _is_right_of(block: Box, rule: Rule) -> bool:
+    return _is_beside(block, rule) and block.x >= min(rule.x0, rule.x1) - MAX_REACH_OVER_RULE_BLOCK_WIDTHS * block.w
+
+
+def _is_beside(block: Box, rule: Rule) -> bool:
+    """Whether the middle of the block is level with the rule, not above or below it."""
+    return min(rule.y0, rule.y1) <= block.y + block.h / 2 <= max(rule.y0, rule.y1)
 
 
 def _is_running(region: Region) -> bool:
