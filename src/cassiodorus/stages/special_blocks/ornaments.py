@@ -48,6 +48,17 @@ MAX_PIECE_GAP_LINE_HEIGHTS = 0.2  # line heights between two tall pieces of one 
 PARAGRAPH_NUMBER_PATTERN = re.compile(r"[\dIl|]{1,3}[.,)]")  # a paragraph's number, as Tesseract reads it
 MAX_NUMBER_GAP_LINE_HEIGHTS = 1.2  # line heights from it to the initial
 MAX_EDGE_DISTANCE_LINE_HEIGHTS = 0.8  # line heights between the starts of two lines at one column's edge
+# line heights of a drop cap that a letter may touch: a lower P's bowl ends at the first line's baseline like a letter,
+# and taller caps are pictures, whose frames have parts like letters
+MIN_MAX_TOUCHED_CAP_HEIGHT_LINE_HEIGHTS = (1.7, 3.5)
+# such a letter hangs on the cap by a neck at most this many line heights thick...
+MAX_NECK_LINE_HEIGHTS = 0.2
+MIN_TOUCHING_LETTER_WIDTH_LINE_HEIGHTS = 0.3
+MIN_TOUCHING_LETTER_HEIGHT_LINE_HEIGHTS = 0.55
+MAX_FOOT_BELOW_BASELINE_LINE_HEIGHTS = 0.05  # ...ends at the line's baseline, unlike the arm of a T...
+MAX_FOOT_HEIGHT_LINE_HEIGHTS = 0.12
+MIN_FOOT_WIDTH_LINE_HEIGHTS = 0.2  # ...on a foot this wide...
+MAX_FOOT_START_LINE_HEIGHTS = 0.35  # ...that begins this near the neck
 MIN_ORNAMENT_SIDE_LINE_HEIGHTS = 0.8  # an ornament is at least this many line heights on its longer side
 # a large letter in a line is at most this many times as tall as the words beside it (a primer's capitals: 3.2; the
 # corners of a page's frame: 4 to 6)
@@ -197,6 +208,12 @@ def find_decoration(bilevel: np.ndarray, line_height: float, words: list[tuple[B
     for box in pictures:
         area = slice(box.y, box.bottom), slice(box.x, box.right)
         mask[area] |= cv2.bitwise_and(ink[area], cv2.bitwise_not(printed_text[area]))
+    for cap_idx, cap in enumerate(caps):
+        letter = _find_touching_letter(cap, whole_ink, line_height)
+        if letter is not None:
+            caps[cap_idx] = Box(cap.x, cap.y, letter.x - cap.x, cap.h)
+            area = slice(letter.y, letter.bottom), slice(letter.x, letter.right)
+            mask[area] = rule_mask[area]
     return Decoration(rules=rules, strokes=strokes, ornaments=ornaments, caps=caps, pictures=pictures, mask=mask)
 
 
@@ -386,6 +403,41 @@ def _reaches_second_row(blob: Box, rows: list[tuple[int, int]], line_height: flo
     second."""
     return (len(rows) >= 2 and rows[0][0] <= blob.y + 0.8 * line_height and sum(rows[1]) / 2 <= blob.bottom
             and rows[-1][1] - rows[0][0] <= blob.h + 1.5 * line_height)
+
+
+def _find_touching_letter(cap: Box, ink: np.ndarray, line_height: float) -> Box | None:
+    """The letter of the first line beside a drop cap that touches it, so that the two are one piece of ink ("IN illo").
+
+    Right of the cap's own strokes there is ink in the first line alone, that stands on its baseline like a letter and
+    hangs on the cap by a thin neck."""
+    baselines = [bottom - cap.y for _, bottom in _find_rows_beside(cap, line_height, ink)
+                 if bottom - cap.y >= MIN_TOUCHING_LETTER_HEIGHT_LINE_HEIGHTS * line_height]  # not the line above
+    min_height, max_height = MIN_MAX_TOUCHED_CAP_HEIGHT_LINE_HEIGHTS
+    if not baselines or not min_height * line_height <= cap.h <= max_height * line_height:
+        return None
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(ink[cap.y:cap.bottom, cap.x:cap.right], connectivity=8)
+    if len(stats) < 2:
+        return None
+    piece = labels == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    first_line_bottom = baselines[0] + round(MAX_FOOT_BELOW_BASELINE_LINE_HEIGHTS * line_height)
+    in_first_line = piece[:first_line_bottom]
+    columns_below = np.flatnonzero(piece[first_line_bottom:].any(axis=0))
+    if not len(columns_below):
+        return None
+    has_foot = in_first_line[max(baselines[0] - round(MAX_FOOT_HEIGHT_LINE_HEIGHTS * line_height), 0):].any(axis=0)
+    thicknesses = in_first_line.sum(axis=0)
+    foot_reach = round(MAX_FOOT_START_LINE_HEIGHTS * line_height)
+    necks = [x for x in range(columns_below[-1] + 1,
+                              cap.w - round(MIN_TOUCHING_LETTER_WIDTH_LINE_HEIGHTS * line_height) + 1)
+             if thicknesses[x] <= MAX_NECK_LINE_HEIGHTS * line_height and has_foot[x:x + foot_reach].any()
+             and np.count_nonzero(has_foot[x:]) >= MIN_FOOT_WIDTH_LINE_HEIGHTS * line_height]
+    if not necks:
+        return None
+    neck = min((x for x in necks if x <= necks[0] + foot_reach), key=lambda x: thicknesses[x])
+    inked_rows = np.flatnonzero(in_first_line[:, neck:].any(axis=1))
+    if inked_rows[-1] + 1 - inked_rows[0] < MIN_TOUCHING_LETTER_HEIGHT_LINE_HEIGHTS * line_height:
+        return None
+    return Box(cap.x + neck, cap.y, cap.w - neck, int(inked_rows[-1]) + 1)
 
 
 def _has_cap_proportions(blob: Box) -> bool:

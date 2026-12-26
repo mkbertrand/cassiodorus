@@ -60,6 +60,14 @@ than 10 lines; pages with fewer than 5 are skipped):
   pages of the Missale 0.29 and more against 0.19 and less). Nor does a word run into an initial from the left, as it does
   into a blot. Two tall pieces side by side are one letter, for pale ink leaves an M in halves. On those 38 pages 26 more
   initials are found, all rightly; on 116 dev and training books, which have few initials, nothing changes.
+  The capital after an initial may touch it ("IN illo"), so that the two are one piece of ink. Then it is parted from it at
+  the thinnest place, where the thickness is at most a fifth of a line height: right of the initial's own strokes in the
+  second line there is ink in the first line alone, at least 0.55 line heights high, and it stands on that line's baseline
+  on a foot. The arm of a T or F, the bowl of a P and the parts of a frame fail in one of these: they join their letter
+  more broadly, or end above or below the baseline. Initials taller than 3.5 line heights are left whole, and those
+  lower than 1.7, for in small type the bowl of a P does end at the baseline. Of the Missale's 4,030 initials 165 are
+  parted so; one, an F, loses the end of its arm with it. Where a foot of the initial reaches under the letter ("AB"),
+  the part of the letter above it stays with the initial. A few letters that touch more broadly are not parted.
 - **Ornaments**: the other blobs, except those inside a line of three or more words and at most 3.6 times as tall as the
   words beside them (handwriting, a primer's capitals; a frame's corner that was read as "C" is 4 to 6 times as tall as
   the title beside it, and on 34 pages of the Missale it was lost to such a letter; a flower only 3.2 times as tall is

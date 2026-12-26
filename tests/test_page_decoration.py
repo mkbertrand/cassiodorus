@@ -18,8 +18,9 @@ from cassiodorus.stages.special_blocks.page_decoration import (_build_layer, _bu
                                                            _fill_broad_strokes, _find_broad_strokes, _find_first_row, _find_letter_areas, _find_line_above,
                                                            _find_shading, _is_misread_cap, _part_lines_across_pictures,
                                                            _read_letters_beside, decorate_page)
-from cassiodorus.stages.special_blocks.ornaments import (Decoration, _find_frame_corners, _has_rule_end,
-                                                     _is_read_out_of_corner, find_decoration, find_strokes)
+from cassiodorus.stages.special_blocks.ornaments import (Decoration, _find_frame_corners, _find_touching_letter,
+                                                     _has_rule_end, _is_read_out_of_corner, find_decoration,
+                                                     find_strokes)
 
 LH = 40  # line height of the synthetic page
 
@@ -703,6 +704,63 @@ class LowCapTest(unittest.TestCase):
                                          Workspace(Path(tmp)))
         self.assertEqual([cap.box for cap in caps], [Box(135, 207, 45, 60)])
         self.assertEqual(got.regions[0].lines[0].words[1].box, Box(195, 213, 103, 19))
+
+
+class TouchingLetterTest(unittest.TestCase):
+    """A letter N right of the cap on the made page, on the first line's baseline, that a hairline joins to the cap."""
+
+    def find(self, **shape: int) -> Decoration:
+        img, words = self.draw_page(**shape)
+        return find_decoration(img, LH, words, [])
+
+    def draw_page(self, letter_bottom: int = 235, neck_thickness: int = 4, cap_bottom: int = 290, foot_width: int = 8,
+                  letter_x: int = 184) -> tuple[np.ndarray, list[tuple[Box, str, float]]]:
+        img, words = _page()
+        img[200:240, 180:232] = 255  # in the place of the first word's first two letters
+        img[295:340, 90:700] = 255
+        words[0] = (Box(234, 205, 66, 32), "rba", 0.95)
+        cv2.rectangle(img, (100, 200), (175, cap_bottom), 0, -1)
+        cv2.rectangle(img, (176, 209), (letter_x - 1, 208 + neck_thickness), 0, -1)
+        cv2.rectangle(img, (letter_x, 209), (letter_x + 27, 220), 0, -1)
+        cv2.rectangle(img, (letter_x, 209), (letter_x + foot_width - 1, letter_bottom), 0, -1)
+        cv2.rectangle(img, (letter_x + 20, 209), (letter_x + 27, 225), 0, -1)
+        # the third line stands under the cap, and one like it above the first
+        words = [word for word in words if word[0].y != 300]
+        for left, top in ((190, 166), (100, cap_bottom + 10)):
+            for x in range(left, 700, 22):
+                cv2.rectangle(img, (x, top + 4), (x + 14, top + 30), 0, -1)
+            words.append((Box(left, top, 600, 32), "verba", 0.95))
+        return img, words
+
+    def test_it_is_parted_from_the_cap(self):
+        decoration = self.find()
+        self.assertEqual(len(decoration.caps), 1)
+        self.assertEqual((decoration.caps[0].x, decoration.caps[0].y, decoration.caps[0].h), (100, 200, 91))
+        self.assertTrue(176 <= decoration.caps[0].right <= 184, decoration.caps[0])
+        self.assertFalse(decoration.mask[205:240, 184:215].any())
+        self.assertTrue(decoration.mask[200:291, 100:176].all())
+
+    def test_a_long_arm_of_the_cap_stays_its_own(self):
+        cap = self.find(letter_x=204).caps[0]
+        self.assertTrue(204 - 0.35 * LH <= cap.right <= 204, cap)
+
+    def test_a_part_of_the_cap_stays(self):
+        whole_box = Box(100, 200, 112, 91)
+        for name, shape in (("the arm of a T, below the baseline", {"letter_bottom": 241}),
+                            ("one that ends above it", {"letter_bottom": 229}),
+                            ("a broad stroke of the cap", {"neck_thickness": 12}),
+                            ("one that stands on a point", {"foot_width": 5})):
+            with self.subTest(name):
+                self.assertEqual(self.find(**shape).caps, [whole_box])
+
+    def test_the_bowl_of_a_low_initial_stays(self):
+        for cap_height, is_parted in ((66, False), (70, True)):
+            img, _ = self.draw_page(cap_bottom=199 + cap_height)
+            letter = _find_touching_letter(Box(100, 200, 112, cap_height), 255 - img, LH)
+            self.assertEqual(letter is not None, is_parted, cap_height)
+
+    def test_a_tall_initial_is_a_picture_with_all_its_parts(self):
+        self.assertEqual(self.find(cap_bottom=349).caps, [Box(100, 200, 112, 150)])
 
 
 class SwallowedCapTest(unittest.TestCase):
