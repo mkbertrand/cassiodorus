@@ -182,6 +182,16 @@ class HeadingDesignsTest(unittest.TestCase):
         self.print_heading("ZOLUN", "ornamented")
         self.assertEqual(self.sort(), [0, 0, 0, 0, 1])
 
+    def test_a_heading_under_a_rule_is_as_high_as_its_letters(self):
+        """The boxes of "IN NATIVITATE" of a missal reached up to a rule, a third of its height above it."""
+        usual, ruled = self.print_heading("LUNOZLUN"), self.print_heading("LUNOZLUN")
+        box = ruled.words[0].box
+        self.gray[box.y - 26:box.y - 22, box.x:box.right] = 30
+        for boxed in (ruled, ruled.words[0], *ruled.words[0].glyphs):
+            boxed.box = Box(boxed.box.x, box.y - 28, boxed.box.w, boxed.box.bottom - box.y + 28)
+        self.assertEqual(self.sort(), [0, 0])
+        self.assertAlmostEqual(ruled.x_height, usual.x_height, delta=0.02 * usual.x_height)
+
     def test_a_heading_of_one_known_letter_goes_by_that(self):
         for text, design in (("LUNOZ", "plain"), ("NULLO", "plain"), ("ZONUL", "ornamented"), ("UNZOL", "ornamented"),
                              ("OOOO", "ornamented"), ("LLL", "plain")):

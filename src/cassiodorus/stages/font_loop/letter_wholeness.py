@@ -13,6 +13,10 @@ signs, so more pieces are a fault, and the mean itself tells how to mend it:
 - a bowl that is open ("p" joined to its stem above, but not below) is closed where a hole shows when the mean is cut at
   a lower darkness, if the letter is one that always has it.
 
+A rule above a heading, where the heading's box reaches up to it, leaves a strip over each of its letters: over
+"IN NATIVITATE" of a missal they stood as a row of dashes. What stands wholly above or below a capital or a figure, and
+well apart from it, goes first, however large it is.
+
 A letter that a network drew anew (letter_redrawing.py) is all ink or paper, so what its prints show in between is taken
 from the sharpened letter, and where that one has fewer faults in the end, it is the letter.
 
@@ -44,6 +48,7 @@ MAX_LOOSE_PART_SHARE = 0.04  # share of a letter's ink that a part it is not joi
 OVERHANGING_LETTERS = frozenset("fſFPTVWY7")  # nothing but their foot stands under their hook, arm or bowl
 MAX_NEIGHBOR_TOP_X_HEIGHTS = 0.95  # a loose part beside that foot that ends below this is the next letter's
 MAX_CRACK_AREA_SQUARE_X_HEIGHTS = 0.015  # the eye of an "e" has three times that
+MIN_STRIP_GAP_X_HEIGHTS = 0.15  # between a capital and a strip of a rule: a serif that broke off stands nearer
 # the palest point of the path between two parts: ink shows there, if too little of it. A speck needs more
 MIN_JOIN_DARKNESS, MIN_SPECK_JOIN_DARKNESS = 0.2, 0.35
 JOIN_WIDTH_RANGE_X_HEIGHTS = 0.03, 0.12  # what a join may measure across: from a fine hairline to a thin stroke
@@ -158,6 +163,8 @@ def _clean_ornamented_letter(shape: _Shape) -> bool:
                  | (top + height <= top[letter_idx]) | (top >= top[letter_idx] + height[letter_idx]))
     is_dropped = ((area <= MAX_NOISE_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX)
                   | is_beside & (area <= MAX_LOOSE_PART_SHARE * np.count_nonzero(bitmap)))
+    if _is_unmarked_capital(_spell_label(shape.label)):
+        is_dropped |= _find_strips(stats, letter_idx)
     is_dropped[[0, letter_idx]] = False
     if not is_dropped.any():
         return False
@@ -182,7 +189,8 @@ def _mend_letter(shape: _Shape, is_fraktur: bool) -> bool:
     shown = mean if shape.sharpened is None else np.maximum(mean, shape.sharpened)
     reachable = shape.own_area > 0 if shape.own_area is not None else np.ones(bitmap.shape, bool)
     has_loose_strokes = is_fraktur and text[:1].isupper()
-    has_changed = plain_text in OVERHANGING_LETTERS and _drop_neighbors_under_overhang(mean, bitmap)
+    has_changed = _is_unmarked_capital(text) and _drop_strips(mean, bitmap)
+    has_changed |= plain_text in OVERHANGING_LETTERS and _drop_neighbors_under_overhang(mean, bitmap)
     for max_dropped_area, min_darkness in (
             (MAX_NOISE_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX, MIN_SPECK_JOIN_DARKNESS),
             (MAX_SPECK_AREA_SQUARE_X_HEIGHTS * SQUARE_X_HEIGHT_PX, MIN_JOIN_DARKNESS)):
@@ -234,6 +242,30 @@ def _find_marks(text: str) -> tuple[int, int]:
         return 0, 0
     foot_x_heights = MARK_FOOT_X_HEIGHTS[text[:1].isupper()]
     return mark_count, int(compute_baseline_row() - foot_x_heights * CANVAS_XHEIGHT_PX)
+
+
+def _is_unmarked_capital(text: str) -> bool:
+    """Whether this is a capital without an accent or a cedilla, or a figure: each of one piece."""
+    return (text.isupper() or text.isdigit()) and count_expected_pieces(text) == 1
+
+
+def _drop_strips(mean: np.ndarray, bitmap: np.ndarray) -> bool:
+    """Take what stands wholly above or below the letter out of the mean and the bitmap, if anything does."""
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(bitmap, connectivity=8)
+    is_strip = _find_strips(stats, 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
+    if not is_strip.any():
+        return False
+    _take_out(mean, bitmap, is_strip[labels])
+    return True
+
+
+def _find_strips(stats: np.ndarray, letter_idx: int) -> np.ndarray:
+    """Which of the parts, by OpenCV's statistics of them, stand wholly above or below the letter, and apart from it."""
+    top, foot = stats[:, cv2.CC_STAT_TOP], stats[:, cv2.CC_STAT_TOP] + stats[:, cv2.CC_STAT_HEIGHT]
+    min_gap = MIN_STRIP_GAP_X_HEIGHTS * CANVAS_XHEIGHT_PX
+    is_strip = (foot <= top[letter_idx] - min_gap) | (top >= foot[letter_idx] + min_gap)
+    is_strip[0] = False  # the paper
+    return is_strip
 
 
 def _drop_parts(mean: np.ndarray, bitmap: np.ndarray, piece_count: int, max_area: float, mark_count: int,

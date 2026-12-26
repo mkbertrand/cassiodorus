@@ -88,6 +88,10 @@ class OrnamentedLettersTest(unittest.TestCase):
         self.assertTrue(extended[BASELINE_ROW - 12, MIDDLE])
         self.assertFalse(extended[BASELINE_ROW - 66, MIDDLE + 56])
 
+    def test_a_strip_of_a_rule_above_them_goes(self):
+        with_strip = _draw_outlined(((-55, 170), (55, 170), 8, 1.0))
+        np.testing.assert_array_equal(_mend("A", with_strip)[0], _mend("A", _draw_outlined())[0])
+
     def test_one_drawn_anew_is_the_prints_again(self):
         shape = _Shape("A", _draw(LEFT_STEM), 10, (MIDDLE - 60, MIDDLE + 60), sharpened=_draw_outlined())
         with mock.patch.object(letter_wholeness, "_are_ornamented", return_value=True):
@@ -97,6 +101,20 @@ class OrnamentedLettersTest(unittest.TestCase):
 
 
 class MendedLetterTest(unittest.TestCase):
+    def test_a_strip_of_a_rule_above_or_below_a_capital_goes(self):
+        """A rule stands above "IN NATIVITATE" of a missal, and each letter of its font had a dash over it."""
+        stem = ((0, 0), (0, 140), 24, 1.0)
+        plain, _ = _mend("I", _draw(stem))
+        for height in (175, -40):
+            strip = ((-50, height), (50, height), 8, 1.0)
+            for label in "I1":
+                np.testing.assert_array_equal(_mend(label, _draw(stem, strip))[0], plain, f"{label} {height}")
+            self.assertEqual(_count(_mend("h", _draw(stem, strip))[0])[0], 2)  # in small letters it may be a mark
+        accent = ((-15, 185), (15, 205), 12, 1.0)
+        self.assertEqual(_count(_mend("Í", _draw(stem, accent))[0])[0], 2)
+        serif = ((-20, 160), (20, 160), 10, 1.0)  # broken off, but near
+        self.assertEqual(_count(_mend("I", _draw(stem, serif))[0])[0], 2)
+
     def test_a_whole_letter_stays_as_it_is(self):
         mean = _draw(LEFT_STEM, RIGHT_STEM, ((-30, 90), (30, 90), 6, 1.0))
         bitmap, changed_count = _mend("n", mean)

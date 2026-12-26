@@ -77,6 +77,9 @@ Until then headings were sorted by height and width, with 60 capitals to a font,
 the one most like them. So "NOVIS INTERIM ET AB S. APOSTOLICA" on the title page was set in letters half thin, half
 heavy. The Missale's 1,248 headings now have 34 founts instead of 22; 13 of the 52 dev books have more than one.
 
+The pieces also tell where a heading's boxes are too high, as they reach up to a rule or other ink: 8 of the Missale's 1,248, "IN
+NATIVITATE" by a third. Such a heading has the height of its pieces.
+
 Headings of one typeface that measure within 6% of each other have one height; from 60 pixels up each keeps its own,
 since two titles 5% apart are two sizes of type. When a heading's lines are placed, only
 type of up to 2.5 times its size, or as much smaller, is tried for it.

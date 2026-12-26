@@ -52,6 +52,7 @@ MAX_WORN_CORRELATION_LOSS = 0.1
 MAX_WORN_HEIGHT_DIFFERENCE_LOG = 0.15
 MIN_FOUNT_CAPITALS = 5  # capitals that a design unlike any other needs for a font of its own
 MIN_PAPER_TO_INK_LEVELS = 30  # gray levels between a word's paper and its ink: paler print is not compared
+MAX_BOX_EXCESS_SHARE = 0.06  # share of a heading's height by which the reader's boxes may be higher than its letters
 MAX_HEADING_DIFFERENCE_SHARE = 0.06  # share by which a heading may measure off its fount's height to be set at it
 MIN_DISPLAY_CAPITAL_HEIGHT_PX = 60  # height from which capitals tell their line's to 2%, and it keeps its own
 MAX_TEXT_LINES_PER_PAGE = 12  # lines of the text on a page with headings whose capitals are cut out
@@ -161,7 +162,8 @@ def _cut_book(book: Book, workspace: Workspace, headings: list[Heading], size_by
                      for path in (page.images.bilevel, page.images.gray))
         if ink is None or gray is None:
             return [], []
-        cut_headings = [_CutHeading(heading, prints) for heading in headings_by_page[page.index]
+        cut_headings = [_CutHeading(_correct_height(heading, ink < 128), prints)
+                        for heading in headings_by_page[page.index]
                         if (prints := _cut_letters(heading.line, ink < 128, gray))]
         text_lines = [line for line in _iterate_text_lines(page) if id(line) in size_by_line and not is_heading(line)]
         return cut_headings, [(line, _cut_letters(line, ink < 128, gray, is_text=True))
@@ -175,6 +177,18 @@ def _cut_book(book: Book, workspace: Workspace, headings: list[Heading], size_by
             for line, prints in text_lines:
                 text.add(size_by_line[id(line)], line, prints)
     return cut_headings, text.to_designs()
+
+
+def _correct_height(heading: Heading, ink: np.ndarray) -> Heading:
+    """The heading as high as its letters' pieces of ink are, where the reader's boxes are clearly higher: they reach up
+    to a rule above it. Its line gets the x-height that goes with that, in place."""
+    heights = [box.h for word in heading.line.words for letter, box, _ in _find_letters(word, ink)
+               if letter in CAPITALS_WITHOUT_TAILS]
+    height = float(np.median(heights)) if heights else heading.height
+    if height >= heading.height * (1 - MAX_BOX_EXCESS_SHARE) or not heading.line.x_height:
+        return heading
+    heading.line.x_height *= height / heading.height
+    return replace(heading, height=height)
 
 
 class _TextCapitals:

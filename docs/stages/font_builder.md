@@ -80,6 +80,8 @@ One font per style, from every glyph the readers and the clusterer labelled with
    dot is joined to nothing. That left 4% with too many pieces. In simulated books the share of prints set with the
    right pieces and holes rose from 0.68 to 0.76 (pale scans 0.33 → 0.39, soft ones 0.84 → 0.91, few prints 0.60 →
    0.74), and the overlap with the true letters stayed as it was.
+   A rule close above a heading leaves a strip over each of its letters, where the reader's box reaches up to it ("IN
+   NATIVITATE" in the Missale). What stands wholly above or below a capital or a figure, and well apart from it, goes.
    Ornamented letters, outlined or with a white line inside their strokes, have many holes and loose parts by design. A
    font is one of them when more than half of its letters have three or more holes beyond those of their kind (every
    letter of the Missale's two, none in its other fonts). Of these only specks go, and small parts beside the letter,
