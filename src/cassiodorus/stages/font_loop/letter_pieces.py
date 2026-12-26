@@ -24,11 +24,11 @@ MARKS_AFTER_WORDS = ".,:;"  # that stand low or in two parts, and by themselves 
 def find_piece_cuts(ink: np.ndarray, letters: Sequence[str], middle_row: int, letter_height: float) -> list[int] | None:
     """The columns at which a word is cut, one more than it has letters, or None where its pieces of ink do not tell.
 
-    ink: 1 where the word's rows and columns are inked; middle_row: the row half-way up the line's letters;
-    letter_height: their usual height."""
+    ink: 1 where the word's rows and columns are inked, empty for a word off the page; middle_row: the row half-way up
+    the line's letters; letter_height: their usual height."""
     has_mark = letters[-1] in MARKS_AFTER_WORDS
     letter_count = len(letters) - has_mark
-    if letter_count < 2 or not all(letter.isalnum() for letter in letters[:letter_count]):
+    if letter_count < 2 or not all(letter.isalnum() for letter in letters[:letter_count]) or not ink.size:
         return None
     _, _, stats, _ = cv2.connectedComponentsWithStats(np.ascontiguousarray(ink), connectivity=8)
     left, top, width, height = stats[1:, :4].T

@@ -18,9 +18,12 @@ may be mostly unknown words. Staves of music read as letters are such lines, and
 regions that stay pictures is kept beside the book (`doubtful_blocks.json`): it shows stage 4 where a table is, and helps
 stage 5's second reader.
 
-Tesseract's hOCR output gives every word its glyph boxes and confidences. In about 3 words of 1,000 the last
-letter's box runs on over the words after it, so it is cut where the next word begins. Because every word carries
-its own script, a script change can happen mid-line (`stages/first_read/script_boundaries.py`):
+Tesseract's hOCR output gives every word its glyph boxes and confidences. In about 3 words of 1,000 the last letter's
+box runs on over the words after it, so it is cut where the next word begins. For about 1 word in 10,000, mostly one
+printed upright, Tesseract does not know where the letters stand and puts them all in a corner of the image. Such a word
+keeps its text and its own box but has no letters, so that stage 5 takes its print for unread and looks at it again (a
+verse number "725", first read as an upright "s N w"). Because every word carries its own script, a script change can
+happen mid-line (`stages/first_read/script_boundaries.py`):
 
 1. Each word gets a first script estimate from its recognized letters, taking into account letters
    that look alike across scripts (Latin o and Greek ο, for example).

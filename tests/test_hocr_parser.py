@@ -33,6 +33,29 @@ def _hocr(*words: list[tuple[str, int, int]]) -> str:
             f"{line}</div></body></html>")
 
 
+class LetterPlaceTest(unittest.TestCase):
+    def parse_words(self, *letters: str, corner: tuple[int, int], dx: int) -> list[Word]:
+        """Words 100 pixels apart, 60 wide and 40 high, whose letters Tesseract puts in the image's corner."""
+        hocr = _hocr(*([(letter, 100 * i, 100 * i + 60) for letter in word] for i, word in enumerate(letters)))
+        x, y = corner
+        for i in range(len(letters)):
+            hocr = hocr.replace(f"x_bboxes {100 * i} 0 {100 * i + 60} 40", f"x_bboxes {x} {y} {x + 1} {y + 1}")
+        (_, _, (line,)), = parse_hocr(hocr, "p", dx, 0)
+        return line.words
+
+    def test_letters_put_in_the_corner_of_the_image_have_no_place(self):
+        for corner in ((159, 399), (399, 39)):  # below the last word, and right of it in the last line
+            with self.subTest(corner=corner):
+                upright, scrap = self.parse_words("Plantas.", "|", corner=corner, dx=1000)
+                self.assertEqual((upright.text, upright.box, upright.glyphs), ("Plantas.", Box(1000, 0, 60, 40), []))
+                self.assertEqual((scrap.text, scrap.box, scrap.glyphs), ("|", Box(1100, 0, 60, 40), []))
+
+    def test_a_letter_that_only_reaches_out_of_its_word_stays(self):
+        hocr = _hocr([("A", 10, 40), ("v", 38, 60)]).replace("x_bboxes 38 0 60 40", "x_bboxes 70 0 90 40")
+        (_, _, (line,)), = parse_hocr(hocr, "p")
+        self.assertEqual([glyph.box.x for glyph in line.words[0].glyphs], [10, 70])
+
+
 class LineTest(unittest.TestCase):
     def test_a_word_ends_where_the_next_begins(self):
         stray = [("t", 10, 30), ("e", 32, 390)]  # its last letter's box runs on to the end of the line

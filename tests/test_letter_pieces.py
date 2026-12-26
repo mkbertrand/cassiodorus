@@ -39,6 +39,9 @@ class PieceCutsTest(unittest.TestCase):
         self.assertEqual(self._find("NOE.", N, O, E, (8, 12, 50, 56), STOP), [4, 23, 45, 65, 72])  # dirt below the word
         self.assertIsNone(self._find("NOE.", N, O, E))
 
+    def test_nothing_is_said_of_a_word_off_the_page(self):
+        self.assertIsNone(find_piece_cuts(np.zeros((40, 0), np.uint8), "Plantas.", 20, 30))
+
     def test_nothing_is_said_where_letters_touch_or_break(self):
         touching = (18, 30, 40, 42)
         self.assertIsNone(self._find("NOE", N, O, E, touching))

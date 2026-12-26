@@ -69,6 +69,8 @@ def _parse_line(element: ET.Element, line_id: str, dx: int, dy: int) -> Line | N
 
 
 def _parse_word(element: ET.Element, dx: int, dy: int) -> Word | None:
+    """A word with its letters. Of a word printed upright, and of some scraps, Tesseract does not know where the letters
+    stand, and puts them all in a corner of the image. Such a word comes without letters: its print counts as unread."""
     properties = _parse_title(element)
     glyphs = []
     for character in element.iter(f"{XHTML_NAMESPACE}span"):
@@ -82,8 +84,10 @@ def _parse_word(element: ET.Element, dx: int, dy: int) -> Word | None:
     text = "".join(g.text for g in glyphs) if glyphs else "".join(element.itertext()).strip()
     if not text.strip() or "bbox" not in properties:
         return None
-    return Word(text, _parse_box(properties["bbox"], dx, dy), float(properties.get("x_wconf", ["0"])[0]) / 100,
-                glyphs=glyphs)
+    box = _parse_box(properties["bbox"], dx, dy)
+    if not any(_do_overlap(glyph.box, box) for glyph in glyphs):
+        glyphs = []
+    return Word(text, box, float(properties.get("x_wconf", ["0"])[0]) / 100, glyphs=glyphs)
 
 
 def _parse_title(element: ET.Element) -> dict[str, list[str]]:
@@ -125,6 +129,10 @@ def _parse_box(values: list[str], dx: int = 0, dy: int = 0) -> Box:
 
 def _get_classes(element: ET.Element) -> set[str]:
     return set((element.get("class") or "").split())
+
+
+def _do_overlap(box: Box, other: Box) -> bool:
+    return box.x < other.right and other.x < box.right and box.y < other.bottom and other.y < box.bottom
 
 
 def _clip_box(box: Box, area: Box) -> Box:
