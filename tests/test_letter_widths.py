@@ -66,6 +66,29 @@ class RecutTest(unittest.TestCase):
         self.assertEqual(cuts, [0, 28, 47, 57, 68])  # its own, at the first of the columns with the least ink
         self.assertEqual(self.is_parted, [False] * 4)
 
+    def test_letters_of_a_heading_are_cut_by_their_ink_though_two_touch(self):
+        """The loop cut "SUMTIBUS" of a missal's title page, whose "U" touches the "M", through its "I" and "B"."""
+        spans = (10, 50), (60, 100), (106, 158), (170, 210), (220, 242)
+        for beside, expected in (("ET", [10, 55, 164, 215, 242]), ("et annos", None)):  # a heading; the text
+            ink = np.zeros((60, 300), np.uint8)
+            for left, right in spans:
+                ink[5:55, left:right] = 1
+            ink[52:55, 100:106] = 1
+            own_cuts = [10, 40, 90, 150, 200, 242]
+            box = Box(10, 0, 232, 60)
+            word = Word("SUMTI", box, glyphs=[Glyph(c, Box(a, 5, b - a, 50))
+                                              for c, a, b in zip("SUMTI", own_cuts, own_cuts[1:])])
+            page = Page(0, 300, 60, 300.0, PageImages("master.png"))
+            line = Line("l0", box, [word, Word(beside, Box(260, 0, 40, 60))])
+            page.regions = [Region("r0", RegionType.TEXT, box, lines=[line])]
+            book_glyphs = glyph_clusters._collect_glyphs(Book("book", "source.pdf", "", pages=[page]))
+            glyph_clusters._set_initial_cuts(book_glyphs, {0: glyph_clusters._PageInk(np.packbits(ink, axis=1), 300)})
+            cuts = [book_glyphs.glyphs[0].x0, *(glyph.x1 for glyph in book_glyphs.glyphs[:5])]
+            self.assertEqual(book_glyphs.is_parted[:5].tolist(), [expected is not None] * 5)
+            if expected:
+                self.assertTrue(100 <= cuts.pop(2) <= 106)
+                self.assertEqual(cuts, expected)
+
     def _recut(self, cuts: list[int], pale_column: int | None = None,
                gaps: tuple[int, ...] = (29, 47, 57)) -> list[int]:
         """The cuts of a "Maji" on a page of other words, once its letters' cuts have been set."""

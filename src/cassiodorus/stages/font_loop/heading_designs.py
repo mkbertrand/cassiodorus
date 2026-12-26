@@ -6,8 +6,7 @@ S. APOSTOLICA" was set in letters half thin, half heavy.
 
 So headings are sorted by the look of their letters: the capitals that two headings share are held against each other,
 each scaled to one height: whether their shapes agree, and how long their outlines are, which tells ornament even in
-worn print. The letters are cut out by the pieces of ink, not at the reader's boxes: where letters touch, these are
-often those of the wrong ones, and "DIE" was no more like "DIES" than like another typeface.
+worn print. The letters are cut out by the pieces of ink (capital_cuts.py), not at the reader's boxes.
 
 In the Missale two headings of one typeface have a correlation of 0.97 to 0.99, and of two that differ, 0.95 at
 most, mostly below 0.9. The capitals of the text, in each of its sizes, are held against them in the same way: a heading
@@ -22,7 +21,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -30,6 +29,7 @@ import numpy as np
 from cassiodorus.shared.core.worker_processes import run_in_order
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Line, Page, Word
+from .capital_cuts import cut_capitals
 from .letter_boxes import find_letter_boxes
 from .type_sizes import CAPITALS_WITHOUT_TAILS, Heading, TypeSize, is_heading, measure_capital_heights
 
@@ -51,13 +51,6 @@ MIN_SETTLED_CAPITALS = 12
 MAX_WORN_CORRELATION_LOSS = 0.1
 MAX_WORN_HEIGHT_DIFFERENCE_LOG = 0.15
 MIN_FOUNT_CAPITALS = 5  # capitals that a design unlike any other needs for a font of its own
-# height of a capital's piece of ink as a share of its word's usual one: the loose parts inside ornamented letters are
-# lower. The usual one is that of the pieces so high as this share of the highest, which may be a Q with its tail
-MIN_CAPITAL_HEIGHT_SHARE, MIN_TALL_HEIGHT_SHARE = 0.8, 0.6
-USUAL_WIDTH_BY_CAPITAL = {"I": 0.55, "J": 0.8, "M": 1.3, "W": 1.4, "Æ": 1.4, "Œ": 1.4}  # to that of the others
-MAX_LETTER_WIDTH_RATIO = 1.6  # width of a piece of ink over that of the letters in it, or the other way round
-MAX_LETTER_PIECES = 3  # that a letter may be broken into
-MAX_CUT_SHIFT_SHARE = 0.4  # share of a letter's width by which it may end elsewhere than usual, where letters touch
 MIN_PAPER_TO_INK_LEVELS = 30  # gray levels between a word's paper and its ink: paler print is not compared
 MAX_HEADING_DIFFERENCE_SHARE = 0.06  # share by which a heading may measure off its fount's height to be set at it
 MIN_DISPLAY_CAPITAL_HEIGHT_PX = 60  # height from which capitals tell their line's to 2%, and it keeps its own
@@ -337,99 +330,16 @@ def _cut_letters(line: Line, ink: np.ndarray, gray: np.ndarray, is_text: bool = 
 
 
 def _find_letters(word: Word, ink: np.ndarray) -> list[tuple[str, Box, bool]]:
-    """The letters of a word in capitals, each with its box and whether it stands by itself, told by the pieces of ink
-    alone: where letters touch, the reader's boxes are often those of the wrong ones ("IE" for the "E" of "DIE").
-    Without those that are much too wide or narrow for their letter; nothing where most are."""
+    """The letters of a word in capitals, each with its box and whether it stands by itself."""
+    left, top = max(word.box.x, 0), max(word.box.y, 0)
     letters = [glyph.text for glyph in word.glyphs if glyph.text.isalnum()]
-    pieces = _find_standing_pieces(ink, word)
-    if not letters or not pieces:
-        return []
-    letter_width = sum(piece.w for piece in pieces) / sum(map(_get_usual_width, letters))
-    found = []
-    for box, in_box in _match_pieces(pieces, letters, letter_width):
-        width_ratio = box.w / sum(map(_get_usual_width, in_box)) / letter_width
-        if not 1 / MAX_LETTER_WIDTH_RATIO <= width_ratio <= MAX_LETTER_WIDTH_RATIO:
-            continue
-        columns = _cut_piece(_crop(ink, box).sum(0), [_get_usual_width(letter) for letter in in_box])
-        found += [(letter, Box(box.x + left, box.y, right - left, box.h), len(in_box) == 1)
-                  for letter, left, right in zip(in_box, columns, columns[1:])]
-    return found if 2 * len(found) >= len(letters) else []
+    return [(capital.letter, replace(capital.box, x=left + capital.box.x, y=top + capital.box.y), capital.is_alone)
+            for capital in cut_capitals(_crop(ink, word.box), letters)]
 
 
 def _find_text_letters(word: Word, ink: np.ndarray) -> list[tuple[str, Box, bool]]:
     letters = [glyph.text for glyph in word.glyphs if glyph.text.isalnum()]
     return [(letter, box, True) for letter, box in zip(letters, find_letter_boxes(ink, word) or [])]
-
-
-def _find_standing_pieces(ink: np.ndarray, word: Word) -> list[Box]:
-    """The pieces of a word's ink that are as high as its capitals, from left to right; none inside another, as the
-    inner ring of an outlined "O" is."""
-    crop = _crop(ink, word.box)
-    if not crop.size:
-        return []
-    _, _, stats, _ = cv2.connectedComponentsWithStats(crop.astype(np.uint8), connectivity=8)
-    left, top = max(word.box.x, 0), max(word.box.y, 0)
-    heights = stats[1:, cv2.CC_STAT_HEIGHT]
-    tall_heights = heights[heights >= MIN_TALL_HEIGHT_SHARE * heights.max(initial=0)]
-    min_height = MIN_CAPITAL_HEIGHT_SHARE * float(np.median(tall_heights)) if len(tall_heights) else 0.0
-    pieces = [Box(left + x, top + y, w, h) for x, y, w, h, _ in stats[1:].tolist() if h >= min_height]
-    return sorted((piece for piece in pieces if not any(_is_within(piece, other) for other in pieces)),
-                  key=lambda piece: piece.x)
-
-
-def _is_within(box: Box, other: Box) -> bool:
-    return box != other and (box.x >= other.x and box.right <= other.right
-                             and box.y >= other.y and box.bottom <= other.bottom)
-
-
-def _match_pieces(pieces: list[Box], letters: list[str], letter_width: float) -> list[tuple[Box, list[str]]]:
-    """Which letters each piece of ink holds, one or several that touch, or which pieces a broken letter is in: such
-    that all are about as wide as these letters usually are, a common one being letter_width. Nothing if they cannot
-    be."""
-    ends = np.cumsum([0.0, *map(_get_usual_width, letters)]) * letter_width  # of the letters, set close
-    misfits = np.full((len(pieces) + 1, len(letters) + 1), np.inf)  # of so many pieces with so many letters
-    misfits[0, 0] = 0.0
-    steps: dict[tuple[int, int], tuple[int, int]] = {}  # the pieces and letters without the last match
-    for piece_end in range(1, len(pieces) + 1):
-        for letter_end in range(1, len(letters) + 1):
-            starts = [(piece_end - 1, letter_start) for letter_start in range(letter_end)]
-            starts += [(piece_end - count, letter_end - 1) for count in range(2, min(MAX_LETTER_PIECES, piece_end) + 1)]
-            for piece_start, letter_start in starts:
-                width = _join_boxes(pieces[piece_start:piece_end]).w
-                misfit = misfits[piece_start, letter_start] + (ends[letter_end] - ends[letter_start] - width) ** 2
-                if misfit < misfits[piece_end, letter_end]:
-                    misfits[piece_end, letter_end] = misfit
-                    steps[piece_end, letter_end] = piece_start, letter_start
-    matched, end = [], (len(pieces), len(letters))
-    while end in steps:
-        start = steps[end]
-        matched.append((_join_boxes(pieces[start[0]:end[0]]), letters[start[1]:end[1]]))
-        end = start
-    return matched[::-1]
-
-
-def _join_boxes(boxes: list[Box]) -> Box:
-    left, top = min(box.x for box in boxes), min(box.y for box in boxes)
-    return Box(left, top, max(box.right for box in boxes) - left, max(box.bottom for box in boxes) - top)
-
-
-def _cut_piece(column_ink: np.ndarray, usual_widths: list[float]) -> list[int]:
-    """The columns at which a piece of ink is cut into letters of these widths, its ends among them: those with the
-    least ink near where the letters should end."""
-    ends = np.cumsum(usual_widths) / sum(usual_widths) * len(column_ink)
-    reach = MAX_CUT_SHIFT_SHARE * len(column_ink) / len(usual_widths)
-    cuts = [0]
-    for end in ends[:-1]:
-        first = max(int(end - reach), cuts[-1] + 1)
-        near = column_ink[first:max(int(end + reach) + 1, first + 1)]
-        least = np.flatnonzero(near == near.min()) if len(near) else np.zeros(1, int)
-        cuts.append(min(first + int(least[len(least) // 2]), len(column_ink) - 1))
-    return [*cuts, len(column_ink)]
-
-
-def _get_usual_width(letter: str) -> float:
-    """How wide a capital is, in no unit but that of the others."""
-    return USUAL_WIDTH_BY_CAPITAL.get(letter, 1.0)
 
 
 def _crop(image: np.ndarray, box: Box) -> np.ndarray:

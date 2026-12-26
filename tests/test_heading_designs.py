@@ -18,8 +18,8 @@ from cassiodorus.stages.font_loop.type_sizes import TypeSize, measure_headings
 
 HEIGHT, WIDTH, STROKE = 90, 60, 14
 # each letter's strokes on a grid of three by three points: enough for letters unlike each other
-STROKES = {"I": ["12", "02"], "L": ["00", "02", "22"], "N": ["02", "00", "22", "20"], "O": ["00", "20", "22", "02", "00"],
-           "U": ["00", "02", "22", "20"], "Z": ["00", "20", "02", "22"]}
+STROKES = {"I": ["12", "02"], "L": ["00", "02", "22"], "N": ["02", "00", "22", "20"],
+           "O": ["00", "20", "22", "02", "00"], "U": ["00", "02", "22", "20"], "Z": ["00", "20", "02", "22"]}
 
 
 def draw_letter(letter: str, design: str) -> np.ndarray:
@@ -65,7 +65,7 @@ class HeadingDesignsTest(unittest.TestCase):
         return self.lines[-1]
 
     def wear(self, line: Line, patches: int) -> None:
-        """Other parts of each letter are worn away every time, none through a whole stroke: letters stay in one piece."""
+        """Other parts of each letter are worn away every time, none through a whole stroke: each stays in one piece."""
         for glyph in line.words[0].glyphs:
             box = glyph.box
             letter = self.gray[box.y:box.bottom, box.x:box.right]
@@ -181,13 +181,6 @@ class HeadingDesignsTest(unittest.TestCase):
         self.print_heading("NUL", is_touching=True)
         self.print_heading("ZOLUN", "ornamented")
         self.assertEqual(self.sort(), [0, 0, 0, 0, 1])
-
-    def test_a_broken_letter_is_one(self):
-        """The "M" of a missal's small headings is in two pieces, as wide together as an "M"."""
-        pieces = [Box(0, 0, 60, 90), Box(80, 0, 25, 90), Box(115, 0, 25, 90), Box(160, 0, 60, 90)]
-        matched = heading_designs._match_pieces(pieces, list("LUN"), 60)
-        self.assertEqual([(box.x, box.w, letters) for box, letters in matched],
-                         [(0, 60, ["L"]), (80, 60, ["U"]), (160, 60, ["N"])])
 
     def test_a_heading_of_one_known_letter_goes_by_that(self):
         for text, design in (("LUNOZ", "plain"), ("NULLO", "plain"), ("ZONUL", "ornamented"), ("UNZOL", "ornamented"),

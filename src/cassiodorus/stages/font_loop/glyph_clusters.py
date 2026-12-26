@@ -39,9 +39,11 @@ from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.engines.tesseract_models import LANGUAGE_MODELS
 from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, Page, TextStyle
 from cassiodorus.shared.text.lexicon import count_known_words, load_lexicon, split_into_words
+from .capital_cuts import find_capital_cuts
 from .letter_pieces import find_piece_cuts
 from .letter_widths import MAX_CUT_OFFSET_LETTERS, measure_cut_offset, measure_usual_widths, place_usual_cuts
 from .loop_control import ClusterChanges, LabelPolicy, LabelChanges, LineMatch, FontLoopParts
+from .type_sizes import is_heading
 
 log = logging.getLogger(__name__)
 
@@ -509,8 +511,10 @@ def _cut_between_pieces(book_glyphs: _BookGlyphs, inks: dict[int, _PageInk],
         if middle_and_height_by_line[id(line)] is None:
             continue
         x0 = max(glyphs[0].x0, 0)
-        cuts = find_piece_cuts(inks[glyphs[0].page].band(line)[:, x0:glyphs[-1].x1], [g.label for g in glyphs],
-                               *middle_and_height_by_line[id(line)])
+        word_ink, letters = inks[glyphs[0].page].band(line)[:, x0:glyphs[-1].x1], [g.label for g in glyphs]
+        cuts = find_piece_cuts(word_ink, letters, *middle_and_height_by_line[id(line)])
+        if cuts is None and "".join(letters).isupper() and is_heading(line):
+            cuts = find_capital_cuts(word_ink, letters)
         if cuts is not None:
             own_cuts[members[0]] = [glyphs[0].x0, *(g.x1 for g in glyphs)]
             _set_word_cuts(book_glyphs, members, [x0 + cut for cut in cuts])

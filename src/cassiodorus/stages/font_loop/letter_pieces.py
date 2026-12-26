@@ -37,19 +37,30 @@ def find_piece_cuts(ink: np.ndarray, letters: Sequence[str], middle_row: int, le
         return None
     pieces = sorted(zip(left[is_letter].tolist(), (left + width)[is_letter].tolist()))
     if has_mark:
-        is_mark = ~is_letter & (left >= pieces[-1][1]) & (height >= MIN_MARK_HEIGHT_SHARE * letter_height)
-        if not is_mark.any():
+        mark = find_mark_columns(ink, pieces[-1][1], letter_height)
+        if mark is None:
             return None
-        mark_left = int(left[is_mark].min())
-        mark_right = int((left + width)[is_mark & (left == mark_left)].max())
-        pieces.append((mark_left, int((left + width)[is_mark & (left < mark_right)].max())))
+        pieces.append(mark)
     column_ink = ink.sum(0, dtype=np.int64)
-    cuts = [pieces[0][0], *(_find_gap(column_ink, right, next_left) for (_, right), (next_left, _)
+    cuts = [pieces[0][0], *(find_gap(column_ink, right, next_left) for (_, right), (next_left, _)
                             in zip(pieces, pieces[1:])), pieces[-1][1]]
     return cuts if all(a < b for a, b in zip(cuts, cuts[1:])) else None
 
 
-def _find_gap(column_ink: np.ndarray, right: int, next_left: int) -> int:
+def find_mark_columns(ink: np.ndarray, word_right: int, letter_height: float) -> tuple[int, int] | None:
+    """Where the full stop, comma or colon after a word's last letter begins and ends; None without one. word_right:
+    the column where that letter ends."""
+    _, _, stats, _ = cv2.connectedComponentsWithStats(np.ascontiguousarray(ink, np.uint8), connectivity=8)
+    left, _, width, height = stats[1:, :4].T
+    is_mark = (left >= word_right) & (height >= MIN_MARK_HEIGHT_SHARE * letter_height)
+    if not is_mark.any():
+        return None
+    mark_left = int(left[is_mark].min())
+    mark_right = int((left + width)[is_mark & (left == mark_left)].max())
+    return mark_left, int((left + width)[is_mark & (left < mark_right)].max())
+
+
+def find_gap(column_ink: np.ndarray, right: int, next_left: int) -> int:
     """The column between two pieces: the middle of the paper, or that with the least ink where one reaches over the
     other."""
     if right <= next_left:

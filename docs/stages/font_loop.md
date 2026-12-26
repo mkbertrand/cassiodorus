@@ -71,7 +71,7 @@ fewer than 12 capitals that is not quite like any other joins the one most like 
 For this the letters are cut out by the pieces of their ink. The reader's boxes do not do: where letters touch, "DIE" had
 boxes of ")I", "IE" and half an "E", and passed for a typeface of its own. The pieces are matched with the letters such
 that each is about as wide as its letters usually are: a piece may hold several letters, and a letter may be in up to
-three pieces.
+three pieces (`stages/font_loop/capital_cuts.py`).
 
 Until then headings were sorted by height and width, with 60 capitals to a font, and typefaces with fewer were put with
 the one most like them. So "NOVIS INTERIM ET AB S. APOSTOLICA" on the title page was set in letters half thin, half
@@ -87,6 +87,11 @@ That is so for 73% of the words of the Missale and 59% of the Breviary's sample.
 letters off in a third of them, and after the whole loop 3 to 6% still were. Two faults can make up for each other (two
 letters touch, another is broken), so such cuts count only within 0.5 letters of the letters' usual places. The loop
 does not move them again.
+
+In headings that goes for words with touching or broken letters too, cut as for the sorting above
+(`stages/font_loop/capital_cuts.py`), if each letter is found. The loop would hold them against letters of other
+typefaces: in "SUMTIBUS" on the Missale's title page the "U" touches the "M", and it moved the reader's cuts, which were
+right, into the middle of the "I" and the last "U".
 
 Other **words cut a letter off are cut again** by those places (`stages/font_loop/letter_widths.py`). Tesseract's boxes for
 a word's letters are often shifted by one: where the "M" of "Maji" is pale in the middle, its halves get the boxes of "M"
