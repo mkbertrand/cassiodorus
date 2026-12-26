@@ -205,6 +205,67 @@ class HoldoutCheckpointTest(unittest.TestCase):
         self.assertEqual(summary.status, "error")
         self.assertIn("GEMINI_API_KEY", summary.reason)
 
+    def test_refuses_handoff_dir_inside_holdout_dir(self) -> None:
+        nested = self.holdout / "inbox"
+        nested.mkdir()
+        config = runner_mod.CheckpointConfig(repo_dir=self.repo, holdout_dir=self.holdout, handoff_dir=nested)
+        summary = runner_mod.run_checkpoint(config, head_sha_override="abcdef123456")
+        self.assertEqual(summary.status, "error")
+        self.assertIn("holdout_dir", summary.reason)
+
+    def test_handoff_copies_artifacts_retires_book_and_launches_claude(self) -> None:
+        inbox = self.root / "inbox"
+        calls: list[list[str]] = []
+
+        def fake_runner(cmd: list[str], _cwd: Path) -> int:
+            calls.append(cmd)
+            if len(cmd) > 3 and cmd[3] == "run":
+                work_dir = Path(cmd[cmd.index("--work") + 1])
+                (work_dir / "out" / "report").mkdir(parents=True, exist_ok=True)
+                (work_dir / "out" / "report" / "report.json").write_text("{}", encoding="utf-8")
+                return 3  # soft ink_check warning must not abort
+            if len(cmd) > 3 and cmd[3] == "typeset":
+                work_dir = Path(cmd[cmd.index("typeset") + 1])
+                (work_dir / "out" / "latex").mkdir(parents=True, exist_ok=True)
+                (work_dir / "out" / "latex" / "book.pdf").write_bytes(b"%PDF-1.4")
+                return 0
+            if len(cmd) > 3 and cmd[3] == "review":
+                out_dir = Path(cmd[cmd.index("--out") + 1])
+                (out_dir / "issues").mkdir(parents=True, exist_ok=True)
+                (out_dir / "pages.json").write_text(json.dumps([{"page": 1}]), encoding="utf-8")
+                (out_dir / "issues" / "text_missing.md").write_text("# missing", encoding="utf-8")
+                return 0
+            return 0
+
+        config = runner_mod.CheckpointConfig(
+            repo_dir=self.repo,
+            holdout_dir=self.holdout,
+            books=1,
+            handoff_dir=inbox,
+            retire_on_handoff=True,
+            launch_claude=True,
+        )
+        summary = runner_mod.run_checkpoint(
+            config,
+            runner=fake_runner,
+            head_sha_override="fedcba9876543210",
+            today="2026-12-25",
+        )
+        self.assertEqual(summary.status, "ran")
+        self.assertEqual(summary.results["beta"], "ok:anomalous_pages=1[run:ink_missing]")
+        dest = inbox / "2026-12-25-beta"
+        self.assertTrue((dest / "source.pdf").is_file())
+        self.assertTrue((dest / "book.pdf").is_file())
+        self.assertTrue((dest / "report" / "report.json").is_file())
+        self.assertTrue((dest / "review" / "issues" / "text_missing.md").is_file())
+        handoff_text = (dest / "HANDOFF.md").read_text(encoding="utf-8")
+        self.assertNotIn(str(self.holdout), handoff_text)
+        self.assertTrue((inbox / "latest.md").is_file())
+        rows = {row["id"]: row for row in runner_mod._read_ledger(self.holdout / "ledger.csv")}
+        self.assertEqual(rows["beta"]["status"], "retired")
+        self.assertEqual(calls[-1][:3], ["claude", "--bg", "--add-dir"])
+        self.assertEqual(calls[-1][3], str(dest))
+
 
 if __name__ == "__main__":
     unittest.main()

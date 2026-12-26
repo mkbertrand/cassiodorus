@@ -6,7 +6,7 @@ not losing any of the visual integrity of a well-designed typeset.
 
 Status: first working pipeline. All ten stages run with real tools (Poppler, DjVuLibre, OpenCV, Tesseract, fête,
 potrace, fontTools), and the text is scored against gold transcriptions with `cassiodorus bench`. On the dev books the
-adjusted character error rate is 0.65%, on 18 newer and harder books kept to confirm changes 4.6% (December 2026).
+adjusted character error rate is 0.65%, on 18 newer and harder books kept to confirm changes 4.9% (December 2026).
 Stage 6 corrects misread letters by glyph shape by default (`--set glyphs=0` turns
 it off), rebuilds the book's typefaces and holds doubtful words, set in those fonts, against the scan
 (`--set font_loop.fonts=0` turns both off, for quicker runs with the text in FreeSerif). Stage 4 takes printed

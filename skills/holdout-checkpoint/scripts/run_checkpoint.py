@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -56,6 +57,9 @@ class CheckpointConfig:
     max_dollars: float = 1.0
     workers: int = 4
     dry_run: bool = False
+    handoff_dir: Path | None = None
+    retire_on_handoff: bool = True
+    launch_claude: bool = False
 
 
 @dataclass
@@ -84,6 +88,13 @@ def run_checkpoint(
 
     if config.holdout_dir.resolve().is_relative_to(config.repo_dir.resolve()):
         return CheckpointSummary("error", f"holdout_dir must live outside repo_dir: {config.holdout_dir}")
+
+    if config.handoff_dir is not None:
+        resolved_handoff = config.handoff_dir.resolve()
+        if resolved_handoff.is_relative_to(config.repo_dir.resolve()):
+            return CheckpointSummary("error", f"handoff_dir must live outside repo_dir: {config.handoff_dir}")
+        if resolved_handoff.is_relative_to(config.holdout_dir.resolve()):
+            return CheckpointSummary("error", f"handoff_dir must live outside holdout_dir: {config.handoff_dir}")
 
     if config.use_llm and not config.dry_run and not os.environ.get("GEMINI_API_KEY"):
         return CheckpointSummary("error", "GEMINI_API_KEY is not set in environment for --llm review")
@@ -146,6 +157,22 @@ def run_checkpoint(
         row["last_sha"] = short_sha
         row["last_run"] = run_date
         row["last_result"] = outcome
+
+        if config.handoff_dir is not None and outcome.startswith("ok:"):
+            handoff_book_dir = stage_handoff(
+                book_id=book_id,
+                run_date=run_date,
+                short_sha=short_sha,
+                pdf_path=pdf_path,
+                work_dir=work_dir,
+                review_dir=review_dir,
+                handoff_dir=config.handoff_dir,
+                scan_url=scan_url,
+            )
+            if config.retire_on_handoff:
+                row["status"] = "retired"
+            if config.launch_claude:
+                _launch_claude_triage(config.repo_dir, handoff_book_dir, execute)
 
     if config.dry_run:
         return CheckpointSummary(
@@ -289,6 +316,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-dollars", type=float, default=1.0, help="Gemini budget cap per book")
     parser.add_argument("--workers", type=int, default=4, help="Worker count passed to cassiodorus")
     parser.add_argument("--dry-run", action="store_true", help="Print selected books and commands without running")
+    parser.add_argument("--handoff-dir", type=Path, default=None,
+                        help="Separate sibling inbox directory (e.g. ~/cassiodorus-inbox) for retired book handoffs")
+    parser.add_argument("--keep-active", action="store_true",
+                        help="Do not retire a book in ledger.csv after copying it to --handoff-dir")
+    parser.add_argument("--launch-claude", action="store_true",
+                        help="Start a fresh `claude --bg` triage session scoped to each --handoff-dir book folder")
     args = parser.parse_args(argv)
 
     config = CheckpointConfig(
@@ -303,6 +336,9 @@ def main(argv: list[str] | None = None) -> int:
         max_dollars=args.max_dollars,
         workers=args.workers,
         dry_run=args.dry_run,
+        handoff_dir=args.handoff_dir,
+        retire_on_handoff=not args.keep_active,
+        launch_claude=args.launch_claude,
     )
     summary = run_checkpoint(config)
     print(f"{summary.status.upper()}: {summary.reason}")
@@ -313,6 +349,66 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if summary.status == "error" else 0
 
 
+def stage_handoff(
+    *,
+    book_id: str,
+    run_date: str,
+    short_sha: str,
+    pdf_path: Path,
+    work_dir: Path,
+    review_dir: Path,
+    handoff_dir: Path,
+    scan_url: str = "",
+) -> Path:
+    """Copy a single finished book's artifacts into the separate inbox folder without referencing holdout_dir."""
+    dest = handoff_dir / f"{run_date}-{book_id}"
+    dest.mkdir(parents=True, exist_ok=True)
+    if pdf_path.is_file():
+        shutil.copy2(pdf_path, dest / "source.pdf")
+    finished_pdf = work_dir / "out" / "latex" / "book.pdf"
+    if finished_pdf.is_file():
+        shutil.copy2(finished_pdf, dest / "book.pdf")
+    report_dir = work_dir / "out" / "report"
+    if report_dir.is_dir():
+        shutil.copytree(report_dir, dest / "report", dirs_exist_ok=True)
+    if review_dir.is_dir():
+        for name in ("pages.json", "findings.json", "pictures", "issues"):
+            source = review_dir / name
+            target = dest / "review" / name
+            if source.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            elif source.is_dir():
+                shutil.copytree(source, target, dirs_exist_ok=True)
+
+    lines = [
+        f"# Holdout Handoff — {book_id} ({run_date}, commit `{short_sha}`)",
+        "",
+        "This book has been retired from the blind holdout pool for debugging.",
+        f"- Original scan URL: {scan_url}" if scan_url else "- Original scan URL: (see source.pdf)",
+        "- `source.pdf` — original scanned book",
+        "- `book.pdf` — Cassiodorus LuaLaTeX output",
+        "- `report/` — `report.json` and `finished-pages.json`",
+        "- `review/` — `pages.json`, `findings.json` (if reviewed), `pictures/`, and draft `issues/`",
+        "",
+        "Verify suspected faults visually before changing code; propose generalized fixes rather than book-specific hacks.",
+    ]
+    handoff_note = "\n".join(lines) + "\n"
+    (dest / "HANDOFF.md").write_text(handoff_note, encoding="utf-8")
+    (handoff_dir / "latest.md").write_text(f"Latest handoff: `{dest}`\n\n" + handoff_note, encoding="utf-8")
+    return dest
+
+
+def _launch_claude_triage(repo_dir: Path, handoff_book_dir: Path, execute: CommandRunner) -> int:
+    prompt = (
+        f"Triage the retired holdout handoff in {handoff_book_dir} "
+        "(read HANDOFF.md, review/issues/, review/pictures/, and report/). "
+        "Confirm real bugs vs. false positives and propose generalized fixes. "
+        "Do not push to master or commit without approval."
+    )
+    return execute(["claude", "--bg", "--add-dir", str(handoff_book_dir), prompt], repo_dir)
+
+
 def _run_book_commands(
     commands: list[list[str]],
     repo_dir: Path,
@@ -321,11 +417,16 @@ def _run_book_commands(
     execute: CommandRunner,
 ) -> str:
     step_names = ("run", "typeset", "review")
+    soft_ok = {"run": {0, 3}, "typeset": {0, 3}, "review": {0}}  # exit 3 = ink_check warning, output complete
+    warnings: list[str] = []
     for step_name, cmd in zip(step_names, commands):
         exit_code = execute(cmd, repo_dir)
-        if exit_code != 0:
+        if exit_code not in soft_ok[step_name]:
             return f"failed:{step_name}(exit={exit_code})"
-    return _summarize_review_output(review_dir, use_llm)
+        if exit_code == 3:
+            warnings.append(f"{step_name}:ink_missing")
+    summary = _summarize_review_output(review_dir, use_llm)
+    return f"{summary}[{','.join(warnings)}]" if warnings else summary
 
 
 def _summarize_review_output(review_dir: Path, use_llm: bool) -> str:

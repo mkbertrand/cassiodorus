@@ -1,14 +1,14 @@
 # Status and next steps
 
 Read this before picking up work; [pipeline.md](pipeline.md) says how things work, and git history how they got there.
-Last revised 2026-12-25.
+Last revised 2026-12-26.
 
 ## Where things stand
 
 - **Text.** Every stage runs with real tools. On the dev split the core books have an adjusted character error rate of
-  0.646% on 836 pages; the 18 newer books kept to confirm changes had 4.596% on
-  213 pages (run `fin-var`). Every line is read twice, by Tesseract and fête. (An earlier 0.645% rested on page images
-  that a version of stage 1 no commit holds had cleaned; two pages make the difference.)
+  0.646% on 836 pages; the 18 newer books kept to confirm changes have 4.904% on 213 pages. These had 4.596% on
+  2026-12-23: since scans come in at their own resolution, columns and footnotes of a few pages are lost (#51). Every
+  line is read twice, by Tesseract and fête.
 - **Fonts.** The book's typefaces are rebuilt from its own prints, one font for each size, style and fount of capitals,
   and one for each set of drop caps. [fonts.md](fonts.md) has the rules they keep. A network that redraws the letters of
   blurry type is built and off by default ([stages/font_builder.md](stages/font_builder.md#the-redrawing-network)); the

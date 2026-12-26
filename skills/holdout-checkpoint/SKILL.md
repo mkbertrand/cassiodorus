@@ -18,7 +18,7 @@ Never commit holdout ledgers, PDFs, or checkpoint reports into `cassiodorus`, an
 
 ## Ledger statuses
 
-- `active` — eligible for automatic checkpoint rotation (only picked once `pdf_path` exists on disk; `run_checkpoint.py` does not auto-download PDFs yet)
+- `active` — eligible for automatic checkpoint rotation (uses local `pdf_path` if present, otherwise downloads `scan_url` on demand from an allowlisted public-domain host)
 - `retired` — skipped forever (use once a book's failures are shared with a coding agent or moved to `dev`)
 - `paused` — temporarily skipped
 
@@ -68,3 +68,4 @@ nice -n 19 ionice -c3 python3 skills/holdout-checkpoint/scripts/run_checkpoint.p
 - Never run on in-copyright books with `--llm`.
 - Never write checkpoint outputs inside `cassiodorus/`.
 - Never auto-publish issues or forward holdout failure pages directly to coding agents.
+- Treat exit code `3` from `cassiodorus run` and `cassiodorus typeset` as a soft `ink_check` warning (missing ink on one or more pages after all stages finished), not a fatal crash — record the warning and continue to `review`.
