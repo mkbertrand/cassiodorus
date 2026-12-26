@@ -84,6 +84,7 @@ def assign_cap_letters(book: Book, caps: list[Cap], lexicons: list[frozenset[str
     if not caps:
         return book, 0
     box_by_line = {(c.page, c.line_id): c.box for c in caps}
+    book = _drop_signs_read_from_caps(book, box_by_line)
     lines_beside = set(box_by_line)
     letter_widths: dict[str, float] | None = _measure_letter_widths(book, lines_beside)
     if _has_capital_after_caps(book, box_by_line, letter_widths):
@@ -110,6 +111,7 @@ def assign_cap_letters(book: Book, caps: list[Cap], lexicons: list[frozenset[str
                 for line in region.lines:
                     cap_idx = cap_by_line.get((page.index, line.id))
                     if cap_idx is not None and line.words and letters[cap_idx]:
+                        line = _drop_read_cap(line, caps[cap_idx].box, letters[cap_idx])
                         line = _drop_doubled_letter(line, letters[cap_idx], counts, lexicons, letter_widths,
                                                     caps[cap_idx].box)
                         line = replace(_restore_capital(line, letters[cap_idx], counts, lexicons),
@@ -214,6 +216,31 @@ def _has_capital_after_caps(book: Book, cap_box_by_line: dict[tuple[int, str], B
                    if line.words and (page.index, line.id) in cap_box_by_line and line.words[0].text[:1].isalpha()]
     own_words = [word for word, cap_box in first_words if not _has_inkless_capital(word, letter_widths, cap_box)]
     return 2 * sum(word.text[0].isupper() for word in own_words) > len(own_words)
+
+
+def _drop_signs_read_from_caps(book: Book, cap_box_by_line: dict[tuple[int, str], Box]) -> Book:
+    """The book without the signs that a reader made of drop caps, so that the first words beside those are words."""
+    pages = []
+    for page in book.pages:
+        cap_boxes = {line_id: box for (page_idx, line_id), box in cap_box_by_line.items() if page_idx == page.index}
+        if cap_boxes:
+            page = replace(page, regions=[
+                replace(r, lines=[_drop_read_cap(ln, cap_boxes[ln.id]) if ln.id in cap_boxes else ln for ln in r.lines])
+                for r in page.regions])
+        pages.append(page)
+    return replace(book, pages=pages)
+
+
+def _drop_read_cap(line: Line, cap_box: Box, letter: str = "") -> Line:
+    """The line without what a reader made of its drop cap, as a word by itself before the first one: a sign (an ornate
+    initial is read as "¶"), or the cap's letter where that is known."""
+    words = line.words
+    while (len(words) > 1 and cap_box.x <= words[0].box.x + words[0].box.w / 2 <= cap_box.right
+           and (words[0].text == letter or not any(map(str.isalnum, words[0].text)))):
+        words = words[1:]
+    if len(words) == len(line.words):
+        return line
+    return replace(line, words=words, box=find_enclosing_box([w.box for w in words]))
 
 
 def _choose_letters(caps: list[Cap], parted_words: list[tuple[str, str]], counts: Counter,

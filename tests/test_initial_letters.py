@@ -141,6 +141,34 @@ class BookTest(unittest.TestCase):
         got = assign_cap_letters(book, caps, LEXICONS)[0].pages[0].regions[0].lines[:2]
         self.assertEqual([(ln.initial, ln.words[0].text) for ln in got], [("D", "Eus"), ("", "Meus")])
 
+    def test_what_a_reader_made_of_the_cap_alone_goes(self):
+        """The cap, from x = 100 to 180, read as a sign or as a word by itself ("S I quis")."""
+        rng = np.random.default_rng(3)
+        cases = (("a sign", [("¶", 110), ("Eus", 200)], "Eus"),
+                 ("two signs", [("(", 105), ("¶", 140), ("Eus", 200)], "Eus"),
+                 ("its letter", [("D", 165), ("Eus", 200)], "Eus"),
+                 ("a letter of the word", [("E", 165), ("us", 200)], "E"),
+                 ("a sign beside the cap", [("¶", 190), ("Eus", 230)], "¶"),
+                 ("a sign alone", [("¶", 110)], "¶"))
+        lines = []
+        for i, (_, words, _) in enumerate(cases):
+            words = [Word(text, Box(x, 100 * i, 20 * len(text), 30)) for text, x in words]
+            lines.append(Line(f"l{i}", Box(100, 100 * i, 400, 40), words))
+        text = [Word("deus", Box(300, 0, 50, 20))] * 9
+        region = Region("r", RegionType.TEXT, Box(0, 0, 800, 900),
+                        lines=[*lines, Line("t", Box(100, 800, 800, 40), [Word("¶", Box(100, 800, 20, 30)), *text])])
+        book = Book("b", "b", "b", pages=[Page(7, 800, 900, 300.0, PageImages("", "", ""), regions=[region])])
+        caps = [Cap(7, Box(100, 100 * i, 80, 90), f"l{i}", ("D", "D"), 2.2, make_cap_picture(_print("D", rng)))
+                for i in range(len(cases))]
+        got = assign_cap_letters(book, caps, LEXICONS)[0].pages[0].regions[0].lines
+        for line, (name, _, first_word) in zip(got, cases):
+            self.assertEqual((line.initial, line.words[0].text), ("D", first_word), name)
+        self.assertEqual(got[0].box, Box(200, 0, 60, 30))
+        self.assertEqual(got[-1].words[0].text, "¶")  # beside no cap
+        unread_cap = replace(caps[0], hints=())  # its letter is known from the word after the sign alone
+        line = assign_cap_letters(book, [unread_cap], LEXICONS)[0].pages[0].regions[0].lines[0]
+        self.assertEqual(line.text, "Deus")
+
     def test_reads_of_the_cap_that_agree_say_more_than_the_letter_in_the_word(self):
         """ "TRuctávit", which the book prints nowhere else, beside an ornate E."""
         rng = np.random.default_rng(3)

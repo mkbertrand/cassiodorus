@@ -256,10 +256,12 @@ class FurnitureTest(unittest.TestCase):
         self.assertIs(cut_apart(page), page)
 
     def test_a_line_torn_in_two_is_made_whole(self):
-        def join(*pieces: Line, first: str = "Un cri se fit", rules: list[Rule] = ()) -> list[list[str]]:
+        def join(*pieces: Line, first: str = "Un cri se fit", rules: list[Rule] = (),
+                 first_x: int = 100, initial: str = "") -> list[list[str]]:
             """A column of five lines, whose third was torn, and the pieces, each a block of its own."""
             texts = ["une ligne entiere de la colonne", "encore une ligne de la colonne", first, "ligne quatre", "fin"]
             column = [_line(i, 500 + 60 * i, t) for i, t in enumerate(texts)]
+            column[2] = replace(_line(2, 620, first, first_x), initial=initial)
             blocks = [column, *([piece] for piece in pieces)]
             page = Page(0, 3000, 3000, 300.0, PageImages("m.png"), rules=list(rules), regions=[
                 Region(f"r{n}", RegionType.TEXT, find_enclosing_box([ln.box for ln in lines]), lines, reading_order=n)
@@ -271,6 +273,9 @@ class FurnitureTest(unittest.TestCase):
         divider = Rule(after - 20, 400, after - 20, 900, 4)
         self.assertEqual(len(join(_line(9, 625, "Sans doute, l'un", after), rules=[divider])), 2)  # in another column
         self.assertEqual(join(_line(9, 625, "Un", 100), first="cri se fit")[1:], [["Un"]])  # over it, not beside it
+        self.assertEqual(join(_line(9, 625, "1.", 100), first_x=220)[0][2], "1. Un cri se fit")
+        self.assertEqual(join(_line(9, 625, "1.", 100), first_x=220, initial="S")[1:], [["1."]])  # a drop cap between
+        self.assertEqual(join(_line(9, 625, "l'un", after), initial="S")[0][2], "Sun cri se fit l'un")
         self.assertEqual(len(join(_line(9, 625, "102", after + 300))), 2)  # a table's figure stands farther off
         self.assertEqual(len(join(_line(9, 620, "Note", 1500))), 2)  # outside the column: a side note
         tall = replace(_line(9, 500, "M", after), box=Box(after, 500, 40, 240))  # a smear beside several lines

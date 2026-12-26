@@ -44,7 +44,8 @@ the next column. On the Missale 24 of 825 pages change, where a large initial or
 two; of the 133 dev, newer and training books five pages of four books do.
 Before that, lines that layout tore in two are made whole (`join_split_lines`): a block of one line that stands inside
 another block, level with exactly one of its lines, about as high, and at most two line heights beside it. Left alone,
-the piece is read before or after the whole column. A side note stands outside the column, a table's figures farther off. Nothing is joined across a printed upright rule.
+the piece is read before or after the whole column. A side note stands outside the column, a table's figures farther off. Nothing is joined across a printed upright rule, nor
+a paragraph's number to a line that begins beside its drop cap.
 A block that another one of its column stands between is cut apart too: layout made one block of the first lines of a
 page of Krafft and a speck at its foot, and read it last.
 

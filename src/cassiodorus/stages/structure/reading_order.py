@@ -68,9 +68,11 @@ def join_split_lines(page: Page) -> tuple[Page, int]:
             if block is piece or not _is_running(block) or len(block.lines) < 2:
                 continue
             rest_line = _find_rest_of_line(piece.lines[0], block)
-            if rest_line is None or is_divided(rest_line.box, piece.lines[0].box, page.rules):
-                continue
             torn_line = piece.lines[0]
+            if rest_line is None or is_divided(rest_line.box, torn_line.box, page.rules):
+                continue
+            if rest_line.initial and torn_line.box.x < rest_line.box.x:
+                continue  # a paragraph's number, with the drop cap between
             words = ([*torn_line.words, *rest_line.words] if torn_line.box.x < rest_line.box.x else [*rest_line.words,
                                                                                                      *torn_line.words])
             whole_line = replace(rest_line, words=words, box=rest_line.box.union(torn_line.box),

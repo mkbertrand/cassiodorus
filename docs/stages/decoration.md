@@ -53,13 +53,16 @@ than 10 lines; pages with fewer than 5 are skipped):
   at most, the Missale's caps 26% at least; beside a corner there is no word.) On 784 pages of the Missale these rules
   took 145 more pieces for caps, 132 of them rightly, and lost none of the 3,851 found before; ten of the others are parts
   of large ornaments and stay in the image, in three a letter touches another line's.
-  In small type an initial of two lines is not that tall: 1.5 line heights in the Missale's rubrics. A letter of 1.35 or
-  more is a cap too when it reaches the middle of the second row beside it, and stands at the column's edge or right
-  after a paragraph's number that does ("1. SAcerdos"). Letters of two lines that touch look alike but for one thing:
-  they are joined in a thin place, while an initial has a stroke at least 0.24 line heights broad all the way down (on 38
-  pages of the Missale 0.29 and more against 0.19 and less). Nor does a word run into an initial from the left, as it does
-  into a blot. Two tall pieces side by side are one letter, for pale ink leaves an M in halves. On those 38 pages 26 more
-  initials are found, all rightly; on 116 dev and training books, which have few initials, nothing changes.
+  In small type an initial of two lines is not that tall: 1.5 line heights in the Missale's rubrics. A letter of 1.35
+  or more is a cap too when it reaches 0.12 line heights or more into the second row beside it (the Missale's: 0.14 to
+  0.64), and stands at the column's edge or right after a paragraph's number that does ("1. SAcerdos"). Letters of two
+  lines that touch look alike but for one thing: they are joined in a thin place, while an initial has a stroke at
+  least 0.24 line heights broad all the way down (on 38 pages of the Missale 0.29 and more against 0.19 and less). Nor
+  does a word run into an initial from the left, as it does into a blot. On those 38 pages 33 such initials are found,
+  all rightly; on 116 dev and training books, which have few initials, nothing changes. Two tall pieces side by side,
+  0.25 line heights apart at most, are one letter, for pale ink leaves an M, H or D in halves; their tops are level,
+  but a Q's tail hangs from one half alone. More than two are a row of letters or figures ("1911"). And where one
+  initial is found inside another, the outer one is its frame, and counts alone.
   The capital after an initial may touch it ("IN illo"), so that the two are one piece of ink. Then it is parted from it at
   the thinnest place, where the thickness is at most a fifth of a line height: right of the initial's own strokes in the
   second line there is ink in the first line alone, at least 0.55 line heights high, and it stands on that line's baseline
@@ -81,6 +84,13 @@ than 10 lines; pages with fewer than 5 are skipped):
 - **Lines read across a picture**: where a picture stands between two words of a line, 4 line heights or more apart,
   the line ends at it, and what stands before it is a block of its own ("Introitus. Psal. 138." left of the engraved
   initial of Easter Sunday).
+- **A paragraph's number before its initial** ("1. SAcerdos"): the initial stands between the number and the rest of
+  the line, so the number becomes a block of its own, right before the one that goes on from there; and the line,
+  which now begins beside the initial, belongs to it. Fifteen paragraphs of the Missale's rubrics begin so. Where the
+  reader took number and initial for one word ("1D"), the number is lost still. Signs that were read out of the
+  initial's edge or a frame's line ("|", "£") are left out: at most specks are left of their ink without the
+  decoration, or they are thin upright strokes. A quotation mark or a paragraph sign before the initial has ink of its
+  own, and stays in the line.
 - **Signs before a word**: a single letter counts as no text, for a drop cap may be read as one; but one with a full
   stop, as tall as the text and right before a word ("V. Glória", as ℣ is read), is text and not a leaf of the vine
   beside it. On 110 pages of the Missale that brings back 9 of 565 such signs.
@@ -155,6 +165,9 @@ letter's ink when they are no wider than the next letter usually is and half the
 drop cap's own. All this holds only where the printer set a small letter after a cap: where a capital follows ("PRæsta"),
 a single one is the line's own, which touched the cap. In the 1888 Breviary some 750 initials had been printed
 twice so, on hundreds of pages.
+It may read the cap as a word by itself, too: an ornate one as "¶", a small one as its letter ("S I quis"). A sign or
+the cap's own letter that stands in the cap's box before the line's first word is left out; the capital that touches a cap
+("I" + "N illo") is another letter, and stays.
 As long as such words are taken for whole, they also speak against the letter of their cap, and a design whose words are
 whole is an ornament. On 109 pages of the Breviary with 343 caps, the last two rules brought the caps of known letter from
 259 to 326; framed initials that had been set as B got their own L, P, F and A. (#26)
@@ -175,7 +188,5 @@ On 150 pages of the Missale, 350 initials of known letter, 313 of them with a li
 30 left open. With every cap judged by itself, 194 were right and 11 wrong. On 60 other pages 285 of 393 caps, ornaments
 among them, got a letter (227 before). Still missing:
 
-- a second capital touching the cap that is all of its word ("IN illo": the N goes into the cap's image, and the text
-  keeps only "illo");
 - a misread first word ("Nclina" for "Inclina", read as "Nelina");
 - a cap beside a staff of chant with a single line of text under it, since a cap needs two rows beside it.

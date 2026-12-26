@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,10 +18,11 @@ from cassiodorus.stages.assets.crop_assets import AssetCropper
 from cassiodorus.stages.special_blocks.page_decoration import (_build_layer, _build_picture_regions,
                                                            _fill_broad_strokes, _find_broad_strokes, _find_first_row, _find_letter_areas, _find_line_above,
                                                            _find_shading, _is_misread_cap, _part_lines_across_pictures,
+                                                           _part_numbers_before_caps,
                                                            _read_letters_beside, decorate_page)
-from cassiodorus.stages.special_blocks.ornaments import (Decoration, _find_frame_corners, _find_touching_letter,
-                                                     _has_rule_end, _is_read_out_of_corner, find_decoration,
-                                                     find_strokes)
+from cassiodorus.stages.special_blocks.ornaments import (Decoration, _find_frame_corners, _find_low_caps,
+                                                     _find_touching_letter, _has_rule_end, _is_read_out_of_corner,
+                                                     _join_cap_parts, find_decoration, find_strokes)
 
 LH = 40  # line height of the synthetic page
 
@@ -484,6 +486,23 @@ class FrameCornerTest(unittest.TestCase):
             self.assertFalse(np.any((image[area] < 128) & (mask[area] == 0)), text)
 
 
+class CapPartsTest(unittest.TestCase):
+    def test_an_initial_has_one_box(self):
+        stem, bowl, letter_far_off = Box(100, 100, 30, 90), Box(139, 98, 40, 92), Box(192, 100, 40, 90)
+        frame, letter_in_frame = Box(100, 300, 200, 200), Box(120, 320, 150, 150)
+        letter_over_its_edge = Box(250, 300, 90, 90)
+        for name, caps, joined in (("two halves", [stem, bowl], [Box(100, 98, 79, 92)]),
+                                   ("two letters", [letter_far_off, bowl], [letter_far_off, bowl]),
+                                   ("a year in tall figures", [stem, replace(stem, x=135), replace(stem, x=170)],
+                                    [stem, replace(stem, x=135), replace(stem, x=170)]),
+                                   ("lines one below the other", [stem, replace(bowl, y=120)],
+                                    [stem, replace(bowl, y=120)]),
+                                   ("a letter in its frame", [letter_in_frame, stem, frame], [stem, frame]),
+                                   ("a letter over a frame's edge", [letter_over_its_edge, frame],
+                                    [letter_over_its_edge, frame])):
+            self.assertEqual(_join_cap_parts(caps, LH), joined, name)
+
+
 class LineAcrossPictureTest(unittest.TestCase):
     def _part(self, picture: Box, last_word_x: int = 500) -> list[Region]:
         def make_line(name: str, y: int, *words: tuple[str, int]) -> Line:
@@ -516,6 +535,62 @@ class LineAcrossPictureTest(unittest.TestCase):
                                            ("a frame", Box(300, 0, 6, 600), 500),
                                            ("a small ornament", Box(185, 100, 60, 82), 250)):
             self.assertEqual(len(self._part(picture, last_word_x)), 4, name)
+
+
+class NumberBeforeCapTest(unittest.TestCase):
+    """A paragraph's number, its drop cap, and the lines beside and under it: "1. SAcerdos"."""
+    CAP = Box(140, 100, 40, 70)
+
+    def _part(self, *words_before: tuple[str, Box], cap: Box = CAP, ink_boxes: tuple[Box, ...] | None = None,
+              first_word_x: int = 190) -> list[Region]:
+        def make_line(name: str, *words: Word) -> Line:
+            return Line(name, find_enclosing_box([w.box for w in words]), list(words))
+
+        before = [Word(text, box) for text, box in words_before]
+        lines = [make_line("a", Word("altare.", Box(100, 50, 120, 32))),
+                 make_line("b", *before, Word("Acerdos", Box(first_word_x, 100, 120, 32)),
+                           Word("omnibus", Box(first_word_x + 130, 100, 120, 32))),
+                 make_line("c", Word("calicem", Box(190, 150, 120, 32)))]
+        ink = np.zeros((400, 800), bool)
+        for box in [w.box for w in before] if ink_boxes is None else ink_boxes:
+            ink[box.y:box.bottom, box.x:box.right] = True
+        block = Region("t", RegionType.TEXT, find_enclosing_box([ln.box for ln in lines]), reading_order=1, lines=lines)
+        others = [Region("figure", RegionType.FIGURE, cap),
+                  Region("z", RegionType.TEXT, Box(0, 300, 9, 9), reading_order=2)]
+        return _part_numbers_before_caps([block, *others], [cap], ink, LH)
+
+    def test_the_number_is_a_block_of_its_own_between_what_stands_around_it(self):
+        regions = self._part(("1.", Box(100, 100, 20, 32)))
+        self.assertEqual([(r.id, r.reading_order, [ln.text for ln in r.lines]) for r in regions],
+                         [("t", 0, ["altare."]), ("t-number1", 1, ["1."]),
+                          ("t-numbered1", 2, ["Acerdos omnibus", "calicem"]), ("z", 3, []), ("figure", None, [])])
+        self.assertEqual(regions[1].box, Box(100, 100, 20, 32))
+        self.assertEqual(regions[2].lines[0].box.x, 190)
+        ids = [ln.id for r in regions for ln in r.lines]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids[2], "b")  # the line the cap belongs to keeps its id
+
+    def test_the_first_words_may_be_lost_between_the_cap_and_the_rest_of_its_line(self):
+        self.assertEqual(len(self._part(("1.", Box(100, 100, 20, 32)), first_word_x=260)), 5)
+
+    def test_edges_of_caps_and_frames_are_left_out(self):
+        for name, sign, ink_boxes in (("a cap's edge", ("£", Box(134, 105, 8, 20)), (Box(140, 110, 2, 5),)),
+                                      ("a frame's line", ("|", Box(110, 95, 4, 36)), None)):
+            regions = self._part(sign, ink_boxes=ink_boxes)
+            self.assertEqual([[ln.text for ln in r.lines] for r in regions[:1]],
+                             [["altare.", "Acerdos omnibus", "calicem"]], name)
+            self.assertEqual(regions[0].lines[1].box.x, 190, name)
+
+    def test_printed_signs_words_and_what_stands_elsewhere_stay_in_the_line(self):
+        cap_below = Box(140, 150, 40, 70)
+        for name, words, cap in (("a paragraph sign", ("¶", Box(105, 100, 20, 32)), self.CAP),
+                                 ("a quotation mark", ("‘", Box(125, 100, 5, 12)), self.CAP),
+                                 ("a word", ("et", Box(100, 100, 25, 32)), self.CAP),
+                                 ("a number far off", ("1.", Box(40, 100, 20, 32)), self.CAP),
+                                 ("a cap in the next line", ("1.", Box(100, 100, 20, 32)), cap_below)):
+            regions = self._part(words, cap=cap)
+            self.assertEqual([r.id for r in regions], ["t", "figure", "z"], name)
+            self.assertEqual(regions[0].lines[1].text, f"{words[0]} Acerdos omnibus", name)
 
 
 class PaleCapTest(unittest.TestCase):
@@ -684,6 +759,27 @@ class LowCapTest(unittest.TestCase):
         cv2.rectangle(img, (123, 207), (146, 266), 0, -1)
         self.assertEqual(self.find_caps(img, words), [Box(95, 207, 52, 60)])
 
+    def test_the_half_with_a_tail_is_no_cap_by_itself(self):
+        """A Q in two halves, one of them as tall as taller initials."""
+        img, words = self.draw_text()
+        cv2.rectangle(img, (95, 207), (118, 266), 0, -1)
+        cv2.rectangle(img, (123, 207), (146, 275), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [Box(95, 207, 52, 69)])
+
+    def test_two_halves_as_tall_as_taller_initials_are_one_cap(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (90, 203), (112, 275), 0, -1)
+        cv2.rectangle(img, (120, 203), (146, 275), 0, -1)
+        self.assertEqual(self.find_caps(img, words), [Box(90, 203, 57, 73)])
+
+    def test_a_letter_among_an_ornaments_leaves_is_part_of_it(self):
+        img, words = self.draw_text()
+        cv2.rectangle(img, (100, 207), (144, 266), 0, -1)
+        ink = np.where(img < 128, 255, 0).astype(np.uint8)
+        for ornaments, count in (([], 1), ([Box(60, 150, 120, 200)], 0)):
+            self.assertEqual(len(_find_low_caps(ink, np.zeros_like(ink), ornaments, LH, words, np.zeros_like(ink))),
+                             count)
+
     def test_a_word_after_the_number_that_took_the_cap_in(self):
         img, words = self.draw_text(cap_x=135)
         cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
@@ -703,7 +799,8 @@ class LowCapTest(unittest.TestCase):
             got, caps, _ = decorate_page(page, LH, SimpleNamespace(read=lambda *_: None, candidates=lambda _: []),
                                          Workspace(Path(tmp)))
         self.assertEqual([cap.box for cap in caps], [Box(135, 207, 45, 60)])
-        self.assertEqual(got.regions[0].lines[0].words[1].box, Box(195, 213, 103, 19))
+        self.assertEqual([r.lines[0].text for r in got.regions[:2]], ["1.", "Qverba verba verba verba"])
+        self.assertEqual(got.regions[1].lines[0].words[0].box, Box(195, 213, 103, 19))
 
 
 class TouchingLetterTest(unittest.TestCase):

@@ -38,13 +38,18 @@ MIN_MAX_CAP_ASPECT_RATIO = (0.35, 2.6)  # ...with a width/height ratio in this r
 GUTTER_REACH_LINE_HEIGHTS, MIN_GUTTER_LINES = 6.0, 3
 # share of its box that a drop cap fills with ink; a vine's loops 0.16 at most (the Missale's drop caps: 0.26 at least)
 MIN_CAP_INK_SHARE = 0.2
-# a drop cap that reaches the middle of the second row beside it may be this low: in small type two lines are no more
+# a drop cap that reaches into the second row beside it may be this low: in small type two lines are no more
 # (the Missale's rubrics: 1.46 to 1.57)
 MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS = 1.35
+MIN_SECOND_ROW_REACH_LINE_HEIGHTS = 0.12  # line heights from the tops of the second row's letters to its foot
 # ...and has a stroke this broad in its middle rows (the Missale's: 0.29 at least), in all but the thinnest tenth of
 # them: letters of two lines that touch have 0.19 at most
 MIN_LOW_CAP_STROKE_LINE_HEIGHTS = 0.24
-MAX_PIECE_GAP_LINE_HEIGHTS = 0.2  # line heights between two tall pieces of one letter (the halves of an M)
+# line heights between two tall pieces of one letter (the halves of an M or H), and between their tops and their feet: a
+# Q's tail hangs from one half alone
+MAX_PIECE_GAP_LINE_HEIGHTS = 0.25
+MAX_PIECE_TOP_DISTANCE_LINE_HEIGHTS, MAX_PIECE_FOOT_DISTANCE_LINE_HEIGHTS = 0.15, 0.3
+MIN_SHARE_IN_FRAME = 0.9  # of a drop cap's box in that of another, which is its frame
 PARAGRAPH_NUMBER_PATTERN = re.compile(r"[\dIl|]{1,3}[.,)]")  # a paragraph's number, as Tesseract reads it
 MAX_NUMBER_GAP_LINE_HEIGHTS = 1.2  # line heights from it to the initial
 MAX_EDGE_DISTANCE_LINE_HEIGHTS = 0.8  # line heights between the starts of two lines at one column's edge
@@ -175,9 +180,9 @@ def find_decoration(bilevel: np.ndarray, line_height: float, words: list[tuple[B
         caps += _find_broken_caps(other_ink, broad_strokes, caps + ornaments, line_height, words, text_mask, rule_mask)
     whole_ink = other_ink if broad_strokes is None else np.where(broad_strokes, 255, other_ink).astype(np.uint8)
     low_caps = _find_low_caps(whole_ink, text_mask, caps + ornaments, line_height, words, rule_mask)
-    caps += low_caps
+    caps = _join_cap_parts(caps + low_caps, line_height)
     large_pieces += [i for i in np.flatnonzero(stats[:, 3] >= 0.5 * line_height)
-                     if i and any(_is_inside(stats[i], b) for b in low_caps)]
+                     if i and any(_is_inside(stats[i], b) for b in caps)]
     shown = np.zeros(piece_count, bool)
     shown[[i for i in large_pieces if any(_is_inside(stats[i], b) for b in caps + ornaments)]] = True
     shown[[i for box in corner_boxes for i in np.unique(labels[box.y:box.bottom, box.x:box.right])
@@ -349,9 +354,11 @@ def _find_low_caps(ink: np.ndarray, text_mask: np.ndarray, found_boxes: list[Box
     pieces = [_to_box(*piece[:4]) for piece in stats[1:][is_tall]]
     caps = []
     for box in _join_letter_halves(pieces, line_height):
+        found_there = [b for b in found_boxes if _measure_overlap_area(box, b)]
+        if found_there and (box in pieces or not all(_is_mostly_in(b, box) for b in found_there)):
+            continue  # unless it was half of this letter
         area = slice(box.y, box.bottom), slice(box.x, box.right)
         if (np.count_nonzero(ink[area] & text_mask[area]) < MIN_WHOLE_LETTER_INK_SHARE * np.count_nonzero(ink[area])
-                and not any(_measure_overlap_area(box, b) for b in found_boxes)
                 and not _is_read_in_two_lines(box, words) and not _is_within_word(box, words, line_height)
                 and _measure_middle_stroke(ink, box) >= MIN_LOW_CAP_STROKE_LINE_HEIGHTS * line_height
                 and _reaches_second_row(box, _find_rows_beside(box, line_height, ink), line_height)
@@ -363,17 +370,31 @@ def _find_low_caps(ink: np.ndarray, text_mask: np.ndarray, found_boxes: list[Box
 
 
 def _join_letter_halves(pieces: list[Box], line_height: float) -> list[Box]:
-    """The boxes of tall pieces, those of one height side by side as one: pale ink leaves an M in two halves."""
-    joined = []
+    """The boxes of tall pieces, two of one height side by side as one: pale ink leaves an M in two halves. More than two
+    are no letter but a row of them, such as a year in tall figures."""
+    rows: list[list[Box]] = []
     for piece in sorted(pieces, key=lambda b: b.x):
-        near = next((n for n, b in enumerate(joined)
-                     if piece.x - b.right <= MAX_PIECE_GAP_LINE_HEIGHTS * line_height
-                     and max(abs(piece.y - b.y), abs(piece.bottom - b.bottom)) <= 0.15 * line_height), None)
-        if near is None:
-            joined.append(piece)
+        near_row = next((row for row in rows
+                         if piece.x - max(b.right for b in row) <= MAX_PIECE_GAP_LINE_HEIGHTS * line_height
+                         and abs(piece.y - row[0].y) <= MAX_PIECE_TOP_DISTANCE_LINE_HEIGHTS * line_height
+                         and abs(piece.bottom - row[0].bottom) <= MAX_PIECE_FOOT_DISTANCE_LINE_HEIGHTS * line_height),
+                        None)
+        if near_row is None:
+            rows.append([piece])
         else:
-            joined[near] = find_enclosing_box([joined[near], piece])
-    return joined
+            near_row.append(piece)
+    return [box for row in rows for box in ([find_enclosing_box(row)] if len(row) == 2 else row)]
+
+
+def _join_cap_parts(caps: list[Box], line_height: float) -> list[Box]:
+    """The drop caps with one box for each: pale ink leaves an H in two halves, both as tall as an initial, and in a
+    frame the letter may be found as well as the frame."""
+    whole_caps = _join_letter_halves(caps, line_height)
+    if len(whole_caps) == len(caps):
+        whole_caps = caps  # in the order they were found in
+    return [cap for cap in whole_caps
+            if not any(cap.w * cap.h < o.w * o.h
+                       and _measure_overlap_area(cap, o) >= MIN_SHARE_IN_FRAME * cap.w * cap.h for o in whole_caps)]
 
 
 def _measure_middle_stroke(ink: np.ndarray, box: Box) -> float:
@@ -399,9 +420,9 @@ def _follows_number(blob: Box, words: list[tuple[Box, str, float]], line_height:
 
 
 def _reaches_second_row(blob: Box, rows: list[tuple[int, int]], line_height: float) -> bool:
-    """Whether of the rows of text beside a blob the first is level with its top, and it reaches the middle of the
-    second."""
-    return (len(rows) >= 2 and rows[0][0] <= blob.y + 0.8 * line_height and sum(rows[1]) / 2 <= blob.bottom
+    """Whether of the rows of text beside a blob the first is level with its top, and it reaches into the second."""
+    return (len(rows) >= 2 and rows[0][0] <= blob.y + 0.8 * line_height
+            and blob.bottom - rows[1][0] >= MIN_SECOND_ROW_REACH_LINE_HEIGHTS * line_height
             and rows[-1][1] - rows[0][0] <= blob.h + 1.5 * line_height)
 
 

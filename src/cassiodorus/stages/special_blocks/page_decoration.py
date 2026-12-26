@@ -35,8 +35,8 @@ from cassiodorus.shared.model.ink_claims import MAX_SPECK_INK_SQUARE_LINE_HEIGHT
 from cassiodorus.shared.model.line_measures import measure_page_line_height
 from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .find_initials import Cap, make_cap_picture
-from .ornaments import (MAX_CAP_HEIGHT_LINE_HEIGHTS, MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS, PARAGRAPH_NUMBER_PATTERN,
-                        Decoration, find_decoration)
+from .ornaments import (MAX_CAP_HEIGHT_LINE_HEIGHTS, MAX_NUMBER_GAP_LINE_HEIGHTS, MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS,
+                        PARAGRAPH_NUMBER_PATTERN, Decoration, find_decoration)
 from .rule_measurement import find_printed_rules
 from .title_letters import take_in_missed_letters
 
@@ -53,11 +53,16 @@ MIN_LETTER_HEIGHT_LINE_HEIGHTS = 0.3  # line heights: pieces of ink lower than t
 MIN_WORD_START_IN_CAP_SHARE = 0.2
 CAP_READING_HEIGHT_PX = 64  # a cap is read alone at this height in pixels, which Tesseract reads best
 MAX_LEVEL_DISTANCE_LINE_HEIGHTS = 0.6  # line heights between the middles of two lines that are level with each other
+MAX_FIRST_WORD_DISTANCE_LINE_HEIGHTS = 8  # line heights from a cap to the first word read beside it; it may lack some
 MAX_CAP_FOOT_SHARE = 0.35  # share of a drop cap's width over which the next letter may stand
 MAX_FIRST_LINE_RISE_LINE_HEIGHTS = 0.4  # line heights above a cap that the middle of its first line may stand
 MIN_PICTURE_GAP_LINE_HEIGHTS = 4  # line heights between two words that a picture may stand between...
 MIN_PICTURE_GAP_INK_SHARE = 0.5  # ...with ink in at least this share of the gap's rows and of its columns
 BEFORE_PICTURE_ID_TAG = "-before"  # in the ids of lines, and their region, that end at a picture
+MAX_FRAME_PIECE_WIDTH_LINE_HEIGHTS = 0.15  # line heights; a piece of a frame's line, read as a sign
+MIN_FRAME_PIECE_HEIGHT_LINE_HEIGHTS = 0.6  # line heights; a quotation mark is lower
+NUMBER_ID_TAG = "-number"  # in the ids of a paragraph's number that stands before a drop cap, and of its region
+AFTER_NUMBER_ID_TAG = "-numbered"  # in the id of the region that goes on from there
 BESIDE_ID_TAG = "-beside"  # in the id of a region made of the letters beside decoration
 PAPER_BRIGHTNESS_PERCENTILE = 90  # percentile of a page's brightness that is its paper
 MIN_BROAD_STROKE_LINE_HEIGHTS = 0.3  # a stroke this broad is no letter's of the text (a bold stem: 0.2)
@@ -165,6 +170,7 @@ def _remove_decoration(page: Page, bilevel: np.ndarray, book_height: float, rout
                 continue  # the layer shows the rest
         regions.append(region)
     regions = _part_lines_across_pictures(regions, decoration.mask > 0, line_height)
+    regions = _part_numbers_before_caps(regions, decoration.caps, free_ink, line_height)
     caps = []
     for cap in decoration.caps:
         first_row = _find_first_row(regions, cap, line_height)
@@ -351,10 +357,66 @@ def _part_lines_across_pictures(regions: list[Region], decoration_ink: np.ndarra
                                           box=find_enclosing_box([ln.box for ln in near_lines])))
             region = replace(region, lines=far_lines)
         parted_regions.append(region)
-    if not has_parted:
-        return regions
-    parted_regions.sort(key=lambda r: (r.reading_order is None, r.reading_order or 0))
-    return [r if r.reading_order is None else replace(r, reading_order=n) for n, r in enumerate(parted_regions)]
+    return _number_in_order(parted_regions) if has_parted else regions
+
+
+def _number_in_order(regions: list[Region]) -> list[Region]:
+    """The regions in their reading order, with pieces of one, which have the same place in it, numbered on."""
+    regions = sorted(regions, key=lambda r: (r.reading_order is None, r.reading_order or 0))
+    return [r if r.reading_order is None else replace(r, reading_order=n) for n, r in enumerate(regions)]
+
+
+def _part_numbers_before_caps(regions: list[Region], caps: list[Box], free_ink: np.ndarray,
+                              line_height: float) -> list[Region]:
+    """The regions with each line that has something before its drop cap beginning after that: a paragraph's number
+    becomes a block of its own ("1. SAcerdos"), and signs read out of the edge of the cap or of a frame are left out.
+    free_ink: the page's ink without its decoration."""
+    parted_regions, has_parted = [], False
+    for region in regions:
+        pieces: list[tuple[str, list[Line]]] = [("", [])]  # what is added to the region's id, and the lines
+        for line in region.lines if region.type in TEXT_REGIONS and region.table is None else ():
+            words = sorted(line.words, key=lambda w: w.box.x)
+            word_idx = next((i for cap in caps if (i := _find_word_after_cap(words, line, cap, line_height))), 0)
+            has_number = PARAGRAPH_NUMBER_PATTERN.fullmatch(" ".join(w.text for w in words[:word_idx])) is not None
+            if word_idx and (has_number or not any(_is_printed_sign(w, free_ink, line_height)
+                                                   for w in words[:word_idx])):
+                if has_number:
+                    number_line = replace(line, id=f"{line.id}{NUMBER_ID_TAG}", words=words[:word_idx],
+                                          box=find_enclosing_box([w.box for w in words[:word_idx]]))
+                    number = len(pieces) // 2 + 1
+                    pieces += [(f"{NUMBER_ID_TAG}{number}", [number_line]), (f"{AFTER_NUMBER_ID_TAG}{number}", [])]
+                line = replace(line, words=words[word_idx:], box=find_enclosing_box([w.box for w in words[word_idx:]]))
+                has_parted = True
+            pieces[-1][1].append(line)
+        if not any(lines for _, lines in pieces):
+            parted_regions.append(region)
+            continue
+        parted_regions += [replace(region, id=region.id + tag, lines=lines,
+                                   box=find_enclosing_box([ln.box for ln in lines]) if len(pieces) > 1 else region.box)
+                           for tag, lines in pieces if lines]
+    return _number_in_order(parted_regions) if has_parted else regions
+
+
+def _find_word_after_cap(words: list[Word], line: Line, cap: Box, line_height: float) -> int:
+    """The place in a line of the word right of a drop cap that has words close on its left, too; 0 if there is none."""
+    if not _is_first_row(line.box, cap, line_height):
+        return 0
+    for word_idx in range(1, len(words)):
+        last_right = words[word_idx - 1].box.right
+        if (cap.x - MAX_NUMBER_GAP_LINE_HEIGHTS * line_height <= last_right <= cap.x + MAX_CAP_FOOT_SHARE * cap.w
+                and _is_beside_cap(words[word_idx].box, cap, line_height)):
+            return word_idx
+    return 0
+
+
+def _is_printed_sign(word: Word, free_ink: np.ndarray, line_height: float) -> bool:
+    """Whether a word has print of its own: of a cap's edge only specks are left, and a piece of a frame's line, read
+    as "|", is a thin upright stroke."""
+    box = word.box
+    is_frame_piece = (box.w <= MAX_FRAME_PIECE_WIDTH_LINE_HEIGHTS * line_height
+                      and box.h >= MIN_FRAME_PIECE_HEIGHT_LINE_HEIGHTS * line_height)
+    ink_px = np.count_nonzero(free_ink[box.y:box.bottom, box.x:box.right])
+    return not is_frame_piece and ink_px > MAX_SPECK_INK_SQUARE_LINE_HEIGHTS * line_height ** 2
 
 
 def _is_across_picture(line: Line, before: Box, after: Box, decoration_ink: np.ndarray, line_height: float) -> bool:
@@ -418,19 +480,27 @@ def _find_first_row(regions: list[Region], cap: Box, line_height: float) -> tupl
         for line_idx, line in enumerate(region.lines):
             if not line.words:
                 continue
-            center_y = line.box.y + line.box.h / 2
-            if not (cap.y <= center_y <= cap.y + max(1.2 * line_height, 0.35 * cap.h)):  # an ornate cap stands taller
+            if not _is_first_row(line.box, cap, line_height):
                 continue
             first_box = line.words[0].box  # lost words between the cap and it are read again
-            # a U or N stands over the foot of an M
-            min_x = cap.right - max(0.5 * line_height, MAX_CAP_FOOT_SHARE * cap.w)
-            if not min_x <= first_box.x <= cap.right + 8 * line_height:
+            if not _is_beside_cap(first_box, cap, line_height):
                 continue
-            rows.append((center_y, first_box.x, region_idx, line_idx))
+            rows.append((line.box.y + line.box.h / 2, first_box.x, region_idx, line_idx))
     if not rows:
         return None
     level_rows = [row for row in rows if row[0] <= min(rows)[0] + MAX_LEVEL_DISTANCE_LINE_HEIGHTS * line_height]
     return min(level_rows, key=lambda row: (row[1], row[0]))[2:]
+
+
+def _is_first_row(line_box: Box, cap: Box, line_height: float) -> bool:
+    """Whether the middle of a line is level with the top of a drop cap; an ornate cap stands taller."""
+    return cap.y <= line_box.y + line_box.h / 2 <= cap.y + max(1.2 * line_height, 0.35 * cap.h)
+
+
+def _is_beside_cap(word_box: Box, cap: Box, line_height: float) -> bool:
+    """Whether a word starts right of a drop cap; a U or N stands over the foot of an M."""
+    return (cap.right - max(0.5 * line_height, MAX_CAP_FOOT_SHARE * cap.w) <= word_box.x
+            <= cap.right + MAX_FIRST_WORD_DISTANCE_LINE_HEIGHTS * line_height)
 
 
 def _has_unread_ink(cap: Box, line: Line, ink: np.ndarray, line_height: float) -> bool:
