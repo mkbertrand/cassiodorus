@@ -58,8 +58,10 @@ than 10 lines; pages with fewer than 5 are skipped):
   0.64), and stands at the column's edge or right after a paragraph's number that does ("1. SAcerdos"). Letters of two
   lines that touch look alike but for one thing: they are joined in a thin place, while an initial has a stroke at
   least 0.24 line heights broad all the way down (on 38 pages of the Missale 0.29 and more against 0.19 and less). Nor
-  does a word run into an initial from the left, as it does into a blot. On those 38 pages 33 such initials are found,
-  all rightly; on 116 dev and training books, which have few initials, nothing changes. Two tall pieces side by side,
+  does a word run into an initial from the left, as it does into a blot. After a number less is asked: the letter only
+  has to hang 0.4 line heights below the foot of its row, may stand under the box of a vine in the frame's corner, and a
+  stem with nothing between it and a bowl gets the bowl too (pale ink parts a P). On those 38 pages 39 such initials are
+  found, all rightly; on 116 dev and training books, which have few initials, nothing changes. Two tall pieces side by side,
   0.25 line heights apart at most, are one letter, for pale ink leaves an M, H or D in halves; their tops are level,
   but a Q's tail hangs from one half alone. More than two are a row of letters or figures ("1911"). And where one
   initial is found inside another, the outer one is its frame, and counts alone.
@@ -86,7 +88,7 @@ than 10 lines; pages with fewer than 5 are skipped):
   initial of Easter Sunday).
 - **A paragraph's number before its initial** ("1. SAcerdos"): the initial stands between the number and the rest of
   the line, so the number becomes a block of its own, right before the one that goes on from there; and the line,
-  which now begins beside the initial, belongs to it. Fifteen paragraphs of the Missale's rubrics begin so. Where the
+  which now begins beside the initial, belongs to it. Twenty-one paragraphs of the Missale's rubrics begin so. Where the
   reader took number and initial for one word ("1D"), the number is lost still. Signs that were read out of the
   initial's edge or a frame's line ("|", "£") are left out: at most specks are left of their ink without the
   decoration, or they are thin upright strokes. A quotation mark or a paragraph sign before the initial has ink of its
