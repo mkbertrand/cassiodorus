@@ -27,7 +27,10 @@ outline. What counts is how far it is above the usual width for the word's size 
 share of the x-height, whichever is less. (Small type has thick strokes for its height: with the share alone, 110 words
 of a dev book's running heads and verses and 117 of another's captions were bold.) Then a word is compared with what its
 letters usually weigh and with the 40 plain words around it. That leaves the words of plain text spreading by 3 to 5%
-instead of 4 to 7%.
+instead of 4 to 7%. Notes in the margin are in smaller type of their own, and the words around them are the text's. So
+from 30 words on they are judged by themselves, over the whole book: against their own usual weight, and by their own
+spread where that is wider than the book's. (In 14 pages of a Czech history of 1914, 42 of 363 words of the notes were
+bold, and 3 are now; none is in the scan.)
 
 How heavy bold is differs: 1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings
 ("Ad Sextam.") a fixed limit of 1.4 missed. So a bold word is 5 of the book's own spreads heavier than usual, and 4 of its

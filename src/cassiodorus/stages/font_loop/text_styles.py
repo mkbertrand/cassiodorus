@@ -31,7 +31,7 @@ import numpy as np
 
 from cassiodorus.shared.core.worker_processes import run_in_order, create_process_pool
 from cassiodorus.shared.core.workspace import Workspace
-from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, TextStyle, Word
+from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, RegionType, TextStyle, Word
 from .loop_control import LabelPolicy, LabelChanges
 from .average_shapes import _measure_line_xheights
 from .bold_words import find_bold_words, has_bold_face
@@ -92,8 +92,10 @@ class SlantStyles:
                          for page in book.pages]
         # a heading that looks like the capitals of the text, or like none, is not bold
         sorted_words = {id(word) for line, word in words if id(line) in headings.size_by_line} | set(fount_by_word)
+        margin_notes = [line for page in book.pages for region in page.regions if region.type is RegionType.MARGINALIA
+                        for line in region.lines]
         bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in sorted_words}, strokes,
-                               size_by_word, policy.min_support) - sorted_words - italic
+                               size_by_word, policy.min_support, margin_notes) - sorted_words - italic
         has_italic = len(italic) >= policy.min_support
         has_bold = has_bold_face([line for lines in lines_by_page for line in lines], bold, len(weights),
                                  policy.min_support)
