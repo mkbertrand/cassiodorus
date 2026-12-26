@@ -99,10 +99,14 @@ One font per style, from every glyph the readers and the clusterer labelled with
    is left out until that is measured.
 4. **Space.** Every word gives one equation: its measured ink width equals the sum of its letters'
    ink widths plus their side bearings between them. Least squares (with a pull toward equal bearings
-   on symmetric letters and toward a tenth of the x-height for rare ones) gives each letter's left
+   on symmetric letters, and toward half the font's usual gap for rare ones) gives each letter's left
    and right bearing. It is solved five times, words that lie far off the last solution counting for less: letters cut
    in the wrong place had given one face a full stop wider than its own width. The median remainder per letter pair
-   becomes a kerning pair where it is large, though at most 0.3 x-heights, and its prints agree on it. The space is the median word gap less the bearings around it.
+   becomes a kerning pair where it is large, though at most 0.3 x-heights, and its prints agree on it.
+   What is added to all the gaps of a word, 0.05 em or more, is letterspacing and no bearing: it is taken off first, by
+   turns with the bearings, since each is known only without the other. A fount of headings has lines set close and
+   lines set wide, and a letter that stands only in the wide ones had the spacing in its own bearings: 0.16 em on either
+   side of an "N", 0.02 beside others, which gave "CLEMEN TIS". The space is the median word gap less the bearings around it.
    Letters whose outlines would still stand nearer than 15 units are kerned that far apart
    (`stages/font_loop/letter_gaps.py`): in published fonts next to none do, but where ink had spread up to a fifth of a
    book's pairs touched.

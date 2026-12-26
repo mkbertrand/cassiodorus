@@ -16,6 +16,10 @@ from .average_shapes import ALTERNATE_SUFFIX, UNITS_PER_EM, XHEIGHT_EM, _is_alte
 
 
 MIN_KERNING_UPM = 12  # font units
+MIN_LETTERSPACING_UPM = 50  # font units added to the gaps of a word from which its letters are spaced
+MIN_GAPS_FOR_WORD_SPACING = 3  # gaps a word needs to tell its own; one of fewer has its line's
+LETTERSPACING_ROUNDS = 6  # in which bearings and spacings are measured by turns: each halves what is left, or better
+MAX_SETTLED_CHANGE_UPM = 1.0  # font units by which a round moves a bearing at most for it to be the last
 MIN_KERNED_PAIR_PRINTS = 4  # prints of a pair needed before it is kerned
 MAX_KERNING_X_HEIGHTS = 0.3  # x-heights: letters that stand farther than this from the font's spacing were cut wrongly
 MIN_KERNING_TO_ERROR_RATIO = 3.0  # times its own uncertainty by which a pair's kerning must differ from none
@@ -40,8 +44,9 @@ def _measure_spacing(words: list[list[_Print]], shapes: dict[str, _Shape]) -> _S
     idx_by_label = {label: i for i, label in enumerate(labels)}
     letter_gaps, word_gaps = [(array("q"), array("q"), array("d"))
                               for _ in range(2)]  # gaps in words, and from word to word
+    words_of_gaps, lines_of_gaps = array("q"), array("q")  # the word and line that each gap between letters is in
     previous: tuple[_Print, tuple[float, float] | None] | None = None
-    for word in words:
+    for word_idx, word in enumerate(words):
         for letter_idx, print_ in enumerate(word):
             edges = _find_ink_edges(print_, shapes)
             if previous is not None and edges and previous[1] and (letter_idx or previous[0].line is print_.line):
@@ -50,17 +55,55 @@ def _measure_spacing(words: list[list[_Print]], shapes: dict[str, _Shape]) -> _S
                         idx_by_label[previous_print.key], idx_by_label[print_.key],
                         (edges[0] - previous[1][1]) * XHEIGHT_EM * UNITS_PER_EM / previous_print.xh)):
                     column.append(value)
+                if letter_idx:
+                    words_of_gaps.append(word_idx)
+                    lines_of_gaps.append(id(print_.line))
             previous = print_, edges
     if not labels:
         return _Spacing({}, {}, 0.25 * UNITS_PER_EM, {})
     first, second, gaps = (np.array(column) for column in letter_gaps)
-    left_bearings, right_bearings = _solve_robust_bearings(first, second, gaps, labels)
+    left_bearings, right_bearings, gaps = _solve_bearings_of_even_print(
+        first, second, gaps, labels, (np.array(words_of_gaps), np.array(lines_of_gaps)))
     kerning = _measure_pair_kerning(first, second, gaps - right_bearings[first] - left_bearings[second], labels)
     left, right, spaces = (np.array(column) for column in word_gaps)
     space = (float(np.median(spaces - right_bearings[left] - left_bearings[right]))
              if len(spaces) else 0.25 * UNITS_PER_EM)
     return _Spacing(dict(zip(labels, left_bearings.tolist())), dict(zip(labels, right_bearings.tolist())), space,
                     kerning)
+
+
+def _solve_bearings_of_even_print(first: np.ndarray, second: np.ndarray, gaps: np.ndarray, labels: list[str],
+                                  words_and_lines: tuple[np.ndarray, np.ndarray]
+                                  ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The side bearings, and the gaps without what was added to all of a word's: where most of a typeface's headings
+    are set close and some letters stand only in those set wide, these had bearings of their own ("CLEMEN TIS")."""
+    left, right = _solve_robust_bearings(first, second, gaps, labels)
+    if not len(gaps):
+        return left, right, gaps
+    # the number of each gap's word and line, and how many gaps each of these has
+    groups = [np.unique(names, return_inverse=True, return_counts=True)[1:] for names in words_and_lines]
+    for _ in range(LETTERSPACING_ROUNDS):  # the spacing comes from the bearings, and they from the gaps without it
+        even_gaps = gaps - _measure_word_spacings(gaps - right[first] - left[second], *groups)
+        previous = left, right
+        left, right = _solve_robust_bearings(first, second, even_gaps, labels)
+        if np.abs(np.subtract(previous, (left, right))).max() < MAX_SETTLED_CHANGE_UPM:
+            break
+    return left, right, even_gaps
+
+
+def _measure_word_spacings(leftover_gaps: np.ndarray, words: tuple[np.ndarray, np.ndarray],
+                           lines: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+    """What was added to the gaps of each gap's word, or of its line where the word has few; 0 where that is little."""
+    by_word, by_line = (_measure_group_medians(leftover_gaps, *groups)[groups[0]] for groups in (words, lines))
+    spacings = np.where(words[1][words[0]] >= MIN_GAPS_FOR_WORD_SPACING, by_word, by_line)
+    return np.where(np.abs(spacings) >= MIN_LETTERSPACING_UPM, spacings, 0.0)
+
+
+def _measure_group_medians(values: np.ndarray, group_idx: np.ndarray, counts: np.ndarray) -> np.ndarray:
+    """The median of each group's values. group_idx: the group of each value; counts: how many each group has."""
+    ordered = values[np.lexsort((values, group_idx))]
+    first_places = np.concatenate(([0], np.cumsum(counts)[:-1]))
+    return (ordered[first_places + (counts - 1) // 2] + ordered[first_places + counts // 2]) / 2
 
 
 def _solve_robust_bearings(first: np.ndarray, second: np.ndarray, gaps: np.ndarray, labels: list[str]
@@ -88,12 +131,14 @@ def _solve_bearings(first: np.ndarray, second: np.ndarray, gaps: np.ndarray, lab
     table[np.diag_indices(2 * label_count)] = np.concatenate((pair_weights.sum(0), pair_weights.sum(1)))
     sums[:label_count] = np.bincount(second, weights=weights * gaps, minlength=label_count)
     sums[label_count:] = np.bincount(first, weights=weights * gaps, minlength=label_count)
-    # weak priors: symmetric letters have equal bearings; every bearing stays near a tenth of the x-height
+    # weak priors: symmetric letters have equal bearings; every bearing stays near half the font's usual gap. (With one
+    # value for all fonts, the letters of narrow headings, printed once or twice, stood too far apart.)
+    usual_bearing = float(np.median(gaps)) / 2 if len(gaps) else 0.1 * XHEIGHT_EM * UNITS_PER_EM
     for i, label in enumerate(labels):
         if label[0] in SYMMETRIC_LETTERS and len(label) in (1, 1 + len(ALTERNATE_SUFFIX)):
             table[np.ix_((i, label_count + i), (i, label_count + i))] += 9.0 * np.array([[1.0, -1.0], [-1.0, 1.0]])
     table[np.diag_indices(2 * label_count)] += BEARING_PRIOR_PRINTS
-    sums += BEARING_PRIOR_PRINTS * 0.1 * XHEIGHT_EM * UNITS_PER_EM
+    sums += BEARING_PRIOR_PRINTS * usual_bearing
     solution = np.linalg.solve(table, sums)
     return solution[:label_count], solution[label_count:]
 

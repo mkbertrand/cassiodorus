@@ -393,7 +393,7 @@ class SpacingTest(unittest.TestCase):
         rows, rhs = np.zeros((500, 8)), list(gaps)
         rows[np.arange(500), 4 + first] = 1.0
         rows[np.arange(500), second] = 1.0
-        prior = font_file.BEARING_PRIOR_PRINTS ** 0.5 * 0.1 * font_file.XHEIGHT_EM * font_file.UNITS_PER_EM
+        prior = font_file.BEARING_PRIOR_PRINTS ** 0.5 * np.median(gaps) / 2
         for i, label in enumerate(self.labels):
             if label in font_file.SYMMETRIC_LETTERS:
                 rows = np.vstack((rows, 3.0 * (np.eye(8)[i] - np.eye(8)[4 + i])))
@@ -424,6 +424,32 @@ class SpacingTest(unittest.TestCase):
         gaps[(first == 0) & (second == 1)] = 110.0 + 30.0 + np.array([-90.0, 90.0, -60.0, 60.0, 0.0])
         off = gaps - right[first] - left[second]
         self.assertNotIn(("a", "b"), font_file._measure_pair_kerning(first, second, off, self.labels))
+
+    def test_letters_of_words_set_wide_have_bearings_like_the_others(self):
+        """In "CLEMENTIS" of a missal's title page, among 300 headings set close, the "N" had 0.16 em on either side."""
+        rng = np.random.default_rng(3)
+        words = np.arange(500) // 5
+        is_wide = (words >= 80) & (words % 2 == 0)
+        first, second = (np.where(is_wide, rng.integers(0, 3, 500), rng.choice([0, 2, 3], 500)) for _ in range(2))
+        true_left, true_right = np.array([40.0, 60.0, 30.0, 10.0]), np.array([50.0, 35.0, 30.0, 10.0])
+        gaps = true_right[first] + true_left[second] + rng.normal(0, 3, 500) + 150 * is_wide
+        gaps[0] += 240  # a letter cut in the wrong place
+        halves = words * 2 + (np.arange(500) % 5 < 2)  # of two gaps, too few to tell, and three
+        for words, lines in ((words, words // 2), (halves, words)):
+            with self.subTest(words=int(words[-1]) + 1):
+                left, right, even_gaps = font_file._solve_bearings_of_even_print(
+                    first, second, gaps, self.labels, (words, lines))
+                self.assertAlmostEqual(left[1] + right[1], 95.0, delta=20)  # the "b" that only wide words have
+                np.testing.assert_allclose(gaps - even_gaps, 150 * is_wide, atol=30)
+                self.assertFalse((gaps - even_gaps)[~is_wide].any())
+        left, right = font_file._solve_robust_bearings(first, second, gaps, self.labels)
+        self.assertGreater(left[1] + right[1], 200)
+
+    def test_a_letter_printed_once_stands_as_near_as_the_others(self):
+        """Pulled to a text's bearings, those of a narrow heading had made its line a twentieth too wide."""
+        first, second, gaps = np.array([0, 1, 2]), np.array([1, 2, 3]), np.array([12.0, 10.0, 14.0])
+        left, right = font_file._solve_bearings(first, second, gaps, self.labels)
+        np.testing.assert_allclose(right[first] + left[second], gaps, atol=3)
 
     def test_no_letters_and_no_gaps(self):
         self.assertEqual(font_file._measure_spacing([], {}).lsb, {})
