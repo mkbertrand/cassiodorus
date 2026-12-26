@@ -69,7 +69,9 @@
   by which it tips the line's ends. Where a line has 10 feet or more over most of its width and a quadratic fits them
   clearly better than a straight line (F > 10), the baseline is that curve: a page that curls into the gutter bends its
   lines. 96 of 222 English dev lines curve (by 3 px in the middle, median), 137 of 471 French, 8 of 163 Fraktur. In print
-  they were straight, and so they are set.
+  they were straight, and so they are set. A line with fewer than three letters that stand on the baseline, such as a
+  page's number, takes Tesseract's, unless that lies more than half a figure's height off its feet: it is a frame's rule
+  then (the "289" of the Missale stood on the frame under it).
 
   **Fonts and languages** (`stages/emit/latex_words.py`). Font, size, language, direction and ink switch wherever a word or part
   of a word does: directions use LuaTeX's `\textdir`, languages use polyglossia. French is declared with polyglossia's

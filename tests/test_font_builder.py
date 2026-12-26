@@ -515,6 +515,14 @@ class InkBaselineTest(unittest.TestCase):
         self.assertAlmostEqual(base.interpolate_y(0), 106)  # the g's descender is no foot
         self.assertAlmostEqual(base.interpolate_y(1000), 106)
 
+    def test_figures_stand_on_their_feet_not_on_a_far_rule(self):
+        """A page's number took the baseline of the frame's rule under it."""
+        number = [("2", 400, 100), ("8", 430, 101), ("9", 460, 101), ("—", 490, 90)]
+        for engine_y, y in ((180, 101), (40, 101), (112, 112), (90, 90)):  # up to half a figure off is the engine's
+            self.assertEqual(fit_ink_baseline(self.line(number, engine_y)).interpolate_y(450), y)
+        self.assertEqual(fit_ink_baseline(self.line([("—", 400, 90)], 130)).interpolate_y(450), 130)
+        self.assertIsNone(fit_ink_baseline(self.line(number, None)))
+
     def test_letters_cut_with_ink_of_the_next_line_do_not_tip_the_line(self):
         # the last five letters' boxes reach into the line below, one more than the other
         feet = [("n", x, 100) for x in range(0, 700, 50)] + [("n", 700 + 50 * i, 112 + 3 * i) for i in range(5)]

@@ -32,6 +32,8 @@ MAX_LINE_SLOPE = 0.06  # slope of a line on its (leveled) page, at most
 MAX_TRIED_FEET = 40  # feet, spread over the line, whose pairs are tried as its slope
 # feet that a slope must hold more for each height of the small letters by which it tips the line's ends
 EXTRA_FEET_PER_LETTER_HEIGHT_TIPPED = 8.0
+# heights of its letters and digits that an engine's baseline may lie off their feet: farther off, it is a frame's rule
+MAX_ENGINE_BASELINE_OFFSET_LETTER_HEIGHTS = 0.5
 MAX_LINE_BEND_LETTER_HEIGHTS = 0.5  # heights of the small letters that a line may bend in its middle
 
 
@@ -40,6 +42,7 @@ def fit_ink_baseline(line: Line) -> Baseline | None:
     stand close together, of all letters that sit on the baseline; without those that most of them don't agree with.
     With enough feet spread along the line it takes their own slope; otherwise the engine's, moved to their median. The
     engine's baseline can sit a few pixels below the ink and tilt by a few pixels end to end, differently on every line.
+    A line with too few such letters, a page's number, takes the engine's as it is, unless that lies far from its feet.
     None without glyphs or a baseline to start from."""
     engine_baseline = line.baseline
     x0, x1 = line.box.x, line.box.right
@@ -60,7 +63,7 @@ def fit_ink_baseline(line: Line) -> Baseline | None:
             a, b = _fit_line(feet)
             return Baseline(((x0, a + b * x0), (x1, a + b * x1)))
     if len(feet) < MIN_FEET_FOR_BASELINE:
-        return engine_baseline
+        return _keep_near_feet(engine_baseline, line)
     slopes = [0.0]
     if engine_baseline is not None and engine_baseline.points[-1][0] > engine_baseline.points[0][0]:
         (xa, ya), (xb, yb) = engine_baseline.points[0], engine_baseline.points[-1]
@@ -80,6 +83,18 @@ def measure_page_line_height(page: Page, book_height: float) -> float:
     """The median height of the page's lines of text, or the book's when it has few."""
     heights = _list_line_heights(page)
     return float(statistics.median(heights)) if len(heights) >= MIN_LINES_FOR_PAGE_LINE_HEIGHT else book_height
+
+
+def _keep_near_feet(engine_baseline: Baseline | None, line: Line) -> Baseline | None:
+    """The engine's baseline of a line, or a level one at the feet of its letters and digits when it is far from them."""
+    boxes = [g.box for w in line.words for g in w.glyphs if g.text.isalnum()]
+    if engine_baseline is None or not boxes:
+        return engine_baseline
+    foot, height = statistics.median(b.bottom for b in boxes), statistics.median(b.h for b in boxes)
+    offset = engine_baseline.interpolate_y(line.box.x + line.box.w / 2) - foot
+    if abs(offset) <= MAX_ENGINE_BASELINE_OFFSET_LETTER_HEIGHTS * height:
+        return engine_baseline
+    return Baseline(((line.box.x, foot), (line.box.right, foot)))
 
 
 def _select_agreeing_feet(feet: list[tuple[float, float]], tolerance: float,
