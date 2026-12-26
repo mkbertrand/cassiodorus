@@ -400,15 +400,26 @@ def _find_best_size(gray: np.ndarray, sizes: tuple[_TypeLine, ...],
 def _place_line(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces,
                 is_other_type: bool = False) -> _PlacedLine | None:
     """Where the line's letters stand best. When `is_other_type`, their places were measured with other letters than
-    these: they move wherever that is better at all. Letters that take their other shape are placed once more with
-    it."""
-    placed = _place_line_once(gray, type_line, faces, is_other_type)
+    these: they move wherever that is better at all. The letters of a heading that take more room than their font's are
+    of a wide cut, or set apart, or their boxes are wrong: whichever explains most ink."""
+    stretch = _measure_heading_stretch(type_line, faces)
+    ways = [(stretch, False), (1.0, True), (1.0, False)] if stretch > 1 else [(stretch, False)]
+    placed = [found for stretch, is_spaced in ways
+              if (found := _place_shapes(gray, type_line, faces, is_other_type, stretch, is_spaced))]
+    return max(placed, key=lambda found: found.explained_share, default=None)
+
+
+def _place_shapes(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces, is_other_type: bool, stretch: float,
+                  is_spaced: bool) -> _PlacedLine | None:
+    """Where the line's letters stand best at a width of `stretch` times their font's. Letters that take their other
+    shape are placed once more with it."""
+    placed = _place_line_once(gray, type_line, faces, is_other_type, stretch, is_spaced)
     if placed is None or placed.texts == tuple(u.text for u in type_line.units):
         return placed
     units = tuple(replace(u, text=text, other="", origin=u.origin if x is None else x,
                           baseline=u.baseline if y is None else y)
                   for u, text, x, y in zip(type_line.units, placed.texts, placed.places, placed.baselines))
-    placed_again = _place_line_once(gray, replace(type_line, units=units), faces, is_other_type)
+    placed_again = _place_line_once(gray, replace(type_line, units=units), faces, is_other_type, stretch, is_spaced)
     if placed_again is None or placed_again.explained_share <= placed.explained_share:
         return replace(placed, texts=tuple(u.text for u in type_line.units))
     return replace(placed_again, places=tuple(first if x is None else x
@@ -417,9 +428,10 @@ def _place_line(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces,
                                                                                  placed.baselines)))
 
 
-def _place_line_once(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces,
-                     is_other_type: bool) -> _PlacedLine | None:
-    """Where the line's letters stand best, and which of its shapes each has there."""
+def _place_line_once(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces, is_other_type: bool,
+                     stretch: float, is_spaced: bool) -> _PlacedLine | None:
+    """Where the line's letters stand best, and which of its shapes each has there. Those set apart (`is_spaced`) are
+    as far from each other as they were measured, not as in their font."""
     line_strip = _extract_line_strip(gray, type_line)
     if line_strip is None:
         return None
@@ -427,7 +439,6 @@ def _place_line_once(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces
     strip = _even_out_ink(strip, left, type_line)
     scale = type_line.xh / X_HEIGHT_PX
     letters = [faces.letter(u.style, u.text) for u in type_line.units]
-    stretch = _measure_heading_stretch(type_line, faces)
     # from a letter's place to that of one set narrower or wider about the same middle
     middle_shifts = np.array([(first + ink.shape[1] / 2) * (1 - stretch) for ink, first in letters])
     letters = [_stretch_letter(letter, stretch) for letter in letters]
@@ -461,9 +472,9 @@ def _place_line_once(gray: np.ndarray, type_line: _TypeLine, faces: _LetterFaces
     gains = np.where(is_outside, np.minimum(gains, 0), gains)
     unit_pairs = list(zip(type_line.units, type_line.units[1:]))
     is_word_gap = np.array([b.is_word_start for _, b in unit_pairs], bool)
-    font_steps = np.array([0.0 if b.is_word_start or a.style != b.style else faces.measure_step(a.style, a.text,
-                                                                                                b.text) * X_HEIGHT_PX
-                           * stretch for a, b in unit_pairs])
+    font_steps = np.array([0.0 if is_spaced or b.is_word_start or a.style != b.style
+                           else faces.measure_step(a.style, a.text, b.text) * X_HEIGHT_PX * stretch
+                           for a, b in unit_pairs])
     steps = np.where(font_steps > 0, font_steps, np.diff(measured_places))
     shifts = (starts[:, None] + np.arange(gains.shape[1])[None, :] - measured_places[:, None]) / X_HEIGHT_PX
     shift_costs = MAX_SHIFT_COST_AND_HALF_X_HEIGHTS[0] * shifts ** 2 / (shifts ** 2

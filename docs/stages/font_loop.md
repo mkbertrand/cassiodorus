@@ -82,7 +82,10 @@ The pieces also tell where a heading's boxes are too high, as they reach up to a
 
 Headings of one typeface that measure within 6% of each other have one height; from 60 pixels up each keeps its own,
 since two titles 5% apart are two sizes of type. When a heading's lines are placed, only
-type of up to 2.5 times its size, or as much smaller, is tried for it.
+type of up to 2.5 times its size, or as much smaller, is tried for it. Where its letters take more room than their
+font's, they are of a wide cut or set apart, or the reader's boxes are wrong. So each font is tried in three ways:
+stretched to that room, at its own width in the places measured, and spaced as it would be. Stretched alone, a thin font
+2.8 times as wide passed for the bold type of "M I S S A." in the Missale; 28 of its 54 such headings get another font.
 
 Before the first pass, **words are cut between their letters** (`stages/font_loop/letter_pieces.py`). In good print most
 letters stand by themselves: where a word has as many large pieces of ink as letters, the cuts go between the pieces.

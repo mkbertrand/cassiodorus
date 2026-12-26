@@ -285,6 +285,36 @@ class PlaceLettersTest(unittest.TestCase):
         row, _ = line_placing._build_type_line(text.pages[0].regions[0].lines[0], "s0", faces, {})
         self.assertEqual(list(ladder.build_other_lines(row)), [])  # it comes in one size, and is no heading
 
+    def test_letters_of_a_heading_set_apart_are_not_taken_for_wide_ones(self):
+        """The reader's boxes of "M I S S A." in a missal took in the gaps between its letters. The letters of each font
+        were stretched to them, and a thin one, 2.8 times as wide, explained more ink than the heading's own."""
+        for way, spread in (("set apart", 2.8), ("wide cut", 1.9), ("wrong boxes", 1.4)):
+            with self.subTest(way=way):
+                book, (printed,) = self._book([("MISSAL", 60.0)], {})
+                line, path = book.pages[0].regions[0].lines[0], Path(self._folder.name) / "gray.png"
+                glyphs, printed_image = line.words[0].glyphs, Image.open(path)
+                ends = [*printed[1:], printed[0] + self.font.getlength("MISSAL")]
+                left = 60 - (spread - 1) * (ends[-1] - 60) / 2 if way == "wrong boxes" else 60  # about one middle
+                # where a letter of the font's own width stands in the middle of its room
+                places = [left + spread * (x - 60) + (spread - 1) * (end - x) / 2 for x, end in zip(printed, ends)]
+                if way == "wide cut":
+                    printed_image = printed_image.transform((900, 200), Image.Transform.AFFINE,
+                                                            (1 / spread, 0, 60 - 60 / spread, 0, 1, 0),
+                                                            Image.Resampling.BILINEAR, fillcolor=255)
+                elif way == "set apart":
+                    printed_image = Image.new("L", (900, 200), 255)
+                    for letter, place in zip("MISSAL", places):
+                        ImageDraw.Draw(printed_image).text((place, FOOT), letter, font=self.font, fill=0, anchor="ls")
+                for glyph, place, x, end in zip(glyphs, places, printed, ends):
+                    glyph.origin = place + 3
+                    glyph.box = replace(glyph.box, x=round(left + spread * (x - 60)), w=round(spread * (end - x)))
+                line.words[0].box = line.box = find_enclosing_box([glyph.box for glyph in glyphs])
+                faces = line_placing._LetterFaces({"s0": str(Path(self._folder.name) / "font.ttf")})
+                type_line, _ = line_placing._build_type_line(line, "s0", faces, {})
+                placed = line_placing._place_line(np.asarray(printed_image), type_line, faces, is_other_type=True)
+                self.assertGreater(placed.explained_share, 0.85)
+                np.testing.assert_allclose(placed.places, printed if way == "wrong boxes" else places, atol=3)
+
     def test_a_size_without_the_lines_letters_is_not_tried(self):
         book, line = self._sized(0.75, 1.0)
         ladder = line_placing._TypeSizes(book,
