@@ -441,6 +441,8 @@ def _build_blocks(parts: tuple[PagePart, ...], reads: tuple[ImageRead, ...],
         areas = [keep_confident_lines([ln for _, _, lines in _parse_read(area, f"{prefix}-u{i}") for ln in lines])
                  for i, (part, area) in enumerate(area_reads) if part == part_idx]
         blocks = add_lines(_parse_read(read, f"{prefix}-c{part_idx}" if len(reads) > 1 else prefix), areas)
+        if part_of_page.is_margin:
+            blocks = [(box, RegionType.MARGINALIA, lines) for box, _, lines in blocks]
         read_parts.append((part_of_page, blocks))
     return tuple((f"{prefix}-r{order}", box, rtype, lines)
                  for order, (box, rtype, lines) in enumerate(move_footnotes_last(read_parts)))

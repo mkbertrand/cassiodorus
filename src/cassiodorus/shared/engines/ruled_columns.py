@@ -4,7 +4,8 @@ Tesseract often reads straight across such a rule, so that every line mixes two 
 vertical stroke with text on both sides is sure evidence of columns: the page is divided there, and each
 part is read by itself (tesseract_reader.py), cut along the rule however it leans. A rule across all columns ends
 them: a newspaper's serial story runs on under it. Rules close together, or a short one, belong to a table,
-which stays whole: its rows are read across. Columns with only white space between them are left to Tesseract."""
+which stays whole: its rows are read across. Columns with only white space between them are left to Tesseract, but for
+notes in the margin (margin_notes.py)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import cv2
 import numpy as np
 
 from cassiodorus.shared.model import Box
+from .margin_notes import find_note_gaps
 
 MIN_RULE_PIECE_SHARE = 1 / 40  # share of the page's height an unbroken piece of a rule has at least
 MIN_RULE_HEIGHT_SHARE = 0.12  # share of the page's height a rule has at least, or its longest piece when it is worn...
@@ -89,6 +91,7 @@ class PagePart:
     footnote_rows: tuple[int,
                          # rows of the page with a printed line over smaller type: its footnotes may begin there
                          ...] = ()
+    is_margin: bool = False  # it holds the notes beside the text
 
     def cut(self, image: np.ndarray, paper: float) -> np.ndarray:
         """The part of a page image, with paper beyond its rules."""
@@ -103,11 +106,12 @@ class PagePart:
 
 def split_page_into_parts(ink: np.ndarray) -> list[PagePart]:
     """The parts of the page (uint8, 1 for ink) to read one after the other: the whole page, unless rules
-    part its columns. Parts without print are left out."""
+    part its columns, or it has notes in a margin. Parts without print are left out."""
     height, width = ink.shape
-    parts = _divide_part(ink, PagePart(Box(0, 0, width, height)), find_column_rules(ink))
+    whole_page = PagePart(Box(0, 0, width, height))
+    parts = _divide_part(ink, whole_page, find_column_rules(ink))
     if len(parts) == 1:
-        return parts
+        return _split_off_margins(ink, whole_page)
     printed = [(p, area) for p in parts if (area := p.cut(ink, 0)).any()]
     return [_add_footnote_rows(p, area, width) if p.after or p.before else p for p, area in printed]
 
@@ -195,6 +199,20 @@ def _divide_part(ink: np.ndarray, part: PagePart, rules: list[Rule]) -> list[Pag
     if bottom < area.bottom:
         parts += _divide_part(ink, replace(part, box=Box(area.x, bottom, area.w, area.bottom - bottom)), other_rules)
     return parts
+
+
+def _split_off_margins(ink: np.ndarray, page: PagePart) -> list[PagePart]:
+    """The page's text, and after it the margins that hold notes, if there are any."""
+    height, width = ink.shape
+    gaps = find_note_gaps(ink)
+    if not gaps:
+        return [page]
+    borders = [Rule(Box(int(gap.start + gap.lean * height / 2), 0, 1, height), gap.lean, gap.start, 0.5, 0.0)
+               for gap in gaps]
+    columns = _split_columns(page, borders, 0, height)
+    text_idx = int(gaps[0].are_notes_left)
+    margins = [replace(column, is_margin=True) for idx, column in enumerate(columns) if idx != text_idx]
+    return [columns[text_idx], *margins]
 
 
 def _find_blank_row(ink: np.ndarray, area: Box, y: int) -> int:

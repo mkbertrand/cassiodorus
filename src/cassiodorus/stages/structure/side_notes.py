@@ -1,7 +1,7 @@
 """Side notes: short notes printed in the margin beside the paragraph they belong to, as in statutes and histories.
 
-Layout puts them after all of the page's text, or anywhere among it. Each is typed as marginalia and read just before
-the paragraph it stands beside, which is where transcriptions put it.
+Layout puts them after all of the page's text, or anywhere among it, and may know them already (margin_notes.py). Each
+is typed as marginalia and read just before the paragraph it stands beside, which is where transcriptions put it.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ def place_side_notes(page: Page) -> tuple[Page, int]:
 
 
 def _find_side_notes(regions: list[Region]) -> list[Region]:
-    """The regions that stand wholly beside the text column, level with it."""
+    """The regions that stand wholly beside the text column, level with it, and those that layout knows for notes."""
     if len(regions) < 2:
         return []
     widest = max(r.box.w for r in regions)
@@ -62,7 +62,8 @@ def _find_side_notes(regions: list[Region]) -> list[Region]:
         is_level = top - min_gap <= region.box.y < bottom
         characters = [c for ln in region.lines for c in ln.text if not c.isspace()]
         letter_count = sum(c.isalpha() for c in characters)
-        if (region.table is None and is_beside and is_level and region.box.w <= MAX_NOTE_WIDTH_SHARE * widest
+        if (region.type is RegionType.MARGINALIA or region.table is None and is_beside and is_level
+                and region.box.w <= MAX_NOTE_WIDTH_SHARE * widest
                 and letter_count >= max(MIN_NOTE_LETTERS, MIN_NOTE_LETTERS_SHARE * len(characters))):
             notes.append(region)
     character_count = sum(len(ln.text) for r in regions for ln in r.lines)
