@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from cassiodorus.shared.model import TEXT_REGIONS, Book, Page, Region, Word
+from cassiodorus.shared.model import TEXT_REGIONS, Book, Line, Page, Region, Table, Word
 
 MIN_ORNAMENT_CHARACTER_WIDTH_HEIGHTS = 3.0  # width of a character, in heights of its box, that no letter has...
 MAX_ORNAMENT_CONFIDENCE = 0.65  # ...unless it was read with more confidence than this: widely spaced figures
@@ -37,6 +37,14 @@ def _drop_from_page(page: Page) -> Page:
             lines = [line for line in lines if line.words]
             if not lines:
                 continue
-            region = replace(region, lines=lines)
+            region = replace(region, lines=lines, table=region.table and _drop_from_entries(region.table, lines))
         regions.append(region)
     return replace(page, regions=regions)
+
+
+def _drop_from_entries(table: Table, lines: list[Line]) -> Table:
+    """The table with these lines alone in its entries, and without those that had only others."""
+    kept_ids = {line.id for line in lines}
+    cells = [replace(cell, line_ids=[line_id for line_id in cell.line_ids if line_id in kept_ids])
+             for cell in table.cells]
+    return replace(table, cells=[cell for cell in cells if cell.line_ids])
