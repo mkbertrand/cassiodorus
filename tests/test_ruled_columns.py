@@ -79,6 +79,22 @@ class ColumnsTest(unittest.TestCase):
         rows = slice(left.box.y, left.box.bottom)
         self.assertEqual(int(left.cut(ink, 0).sum()) + int(right.cut(ink, 0).sum()), int(words[rows].sum()))
 
+    def test_a_line_that_ends_near_a_leaning_rule_is_no_title(self):
+        """At its foot the rule stands 14 pixels right of its middle, and the last word reaches up to it there."""
+        ink = np.zeros((HEIGHT, WIDTH), np.uint8)
+        page = _page()
+        for y in range(HEIGHT):
+            lean = round(28 * (y - 1025) / 1650)
+            ink[y] = np.roll(page[y], lean)
+            if 200 <= y < 1850:
+                ink[y, 699 + lean : 702 + lean] = 1
+        ink[1784:1808, 600:712] = 0
+        for x in range(604, 700, 18):  # letters, 14 pixels wide; the last ends at 708, the rule begins at 712
+            ink[1784:1808, x : x + 14] = 1
+        parts = split_page_into_parts(ink)
+        self.assertEqual(len(parts), 3)
+        self.assertTrue(all(part.box.bottom >= 1850 for part in parts[1:]), parts)
+
     def test_the_cut_follows_a_bent_rule(self):
         page = _page()
         shift = np.rint(12 * np.sin(np.arange(HEIGHT) / HEIGHT * np.pi)).astype(int)

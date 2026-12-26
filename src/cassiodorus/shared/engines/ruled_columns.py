@@ -338,9 +338,9 @@ def _find_title_rows(ink: np.ndarray, rule: Rule) -> np.ndarray:
     other, have no rule between them, and are far taller than the columns' letters or much nearer than the columns."""
     height, width = ink.shape
     is_title = np.zeros(height, bool)
-    middle = float(rule.middle(np.array([rule.box.y + rule.box.h // 2]))[0])
+    middles = rule.middle(np.arange(height))  # by row: a rule that leans stands elsewhere at its foot than at its head
     rule_reach = MAX_SAME_RULE_DISTANCE_SHARE * width
-    x0, x1 = (int(middle + side * TITLE_SEARCH_WIDTH_SHARE * width) for side in (-1, 1))
+    x0, x1 = (int(middles[rule.box.y + rule.box.h // 2] + side * TITLE_SEARCH_WIDTH_SHARE * width) for side in (-1, 1))
     x0 = max(x0, 0)
     letter_heights = _measure_letter_heights(ink[rule.box.y:rule.box.bottom, x0:x1])
     if letter_heights is None:
@@ -360,10 +360,12 @@ def _find_title_rows(ink: np.ndarray, rule: Rule) -> np.ndarray:
 
     def has_rule_between(left: Box, right: Box) -> bool:
         """Ink in the gap where the rule would stand; farther off it is another letter."""
+        middle = middles[(left.y + left.bottom) // 2]
         gap = ink[left.y:left.bottom, max(left.right, int(middle - rule_reach)):min(right.x, int(middle + rule_reach))]
         return gap.any(axis=1).mean() > MIN_CROSSED_ROWS_SHARE if gap.size else False
 
     for left in letters:
+        middle = middles[(left.y + left.bottom) // 2]
         for right in letters:
             if (left.x < middle < right.right and left.right <= right.x and is_near(left, right)
                     and min(abs(left.y - right.y), abs(left.bottom - right.bottom)) <= MAX_TITLE_STEP_HEIGHTS * left.h
