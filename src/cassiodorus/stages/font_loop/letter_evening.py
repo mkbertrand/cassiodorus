@@ -14,6 +14,10 @@ letters agree about where they stand, so the font itself tells what is right:
 - flat ends are levelled, and their small bumps pressed flat;
 - an accented lowercase letter is the plain letter with an accent (share_bodies).
 
+Some typefaces were never even: cut by hand, or drawn to look so. Their best printed letters tell (measure_regularity):
+where most of these end off the levels, no letter is set on them, and where their stems lean to one side or the other,
+none is set upright.
+
 Only small faults are mended. An end farther from its kind's levels than MAX_SNAP_DISTANCE_UPM is the letter's design
 and stays, and so do marks and stops, which share no level. On 16 published fonts the median letter moves by 0 to 5
 units of a thousand.
@@ -36,6 +40,12 @@ MAX_STEM_DEVIATION_DEG = 6.0  # degrees off the font's lean within which an edge
 MIN_STEM_LENGTH_UPM = 250.0  # ...and the length of such edges that tells how a letter leans
 MAX_CORRECTED_LEAN_DEG = 3.0  # degrees a letter is set upright by at most
 MAX_UPRIGHT_LEAN_DEG = 2.0  # degrees: a font that leans less is meant to stand upright
+MIN_PRINTS_TO_BE_SURE = 10  # prints of a letter from which it tells whether its typeface is even...
+MIN_SURE_LETTERS = 5  # ...and how many of these letters it takes: with fewer it is taken to be
+# how far these letters end off the levels, and lean off upright, in the middle one of them. On 9 even typefaces,
+# printed worn or few times, up to 3.8 units and 0.6 degrees; IM Fell and Comic Neue 6 to 11 units, Punk Nova 25 and
+# 0.95 degrees or more
+MAX_LEVEL_SCATTER_UPM, MAX_LEAN_SCATTER_DEG = 5.0, 0.7
 # how near a letter's end, and how steep in degrees, the edges are that make its end
 MAX_END_DISTANCE_UPM, MAX_END_SLOPE_DEG = 32.0, 60.0
 # degrees off the level that a flat end runs at most, and within which its edges agree...
@@ -102,48 +112,38 @@ def share_bodies(letters: dict[str, Contours]) -> dict[str, Contours]:
     return shared
 
 
-def even_out_letters(letters: dict[str, Contours]) -> dict[str, Contours]:
+@dataclass(frozen=True)
+class Regularity:
+    """What the letters of a typeface have in common."""
+
+    is_upright: bool = True  # their stems stand upright; not so in an italic
+    is_level: bool = True  # they end on common levels
+
+
+def measure_regularity(letters: dict[str, Contours], print_counts: dict[str, int]) -> Regularity:
+    """Whether a typeface is meant to be even, as its letters with many prints tell: what is off in these is no fault
+    of a print or two."""
+    font = _measure_font(letters)
+    sure_keys = [k for k in font.polylines if print_counts.get(k, 0) >= MIN_PRINTS_TO_BE_SURE]
+    leans = [abs(font.leans[k]) for k in sure_keys if font.leans[k] is not None]
+    level_distances = [min((abs(level - font.ends[k][side].y) for level in _list_levels(font, k, side)),
+                           default=np.inf) for k in sure_keys for side in (0, 1)]
+    is_even = len(leans) < MIN_SURE_LETTERS or np.median(leans) <= MAX_LEAN_SCATTER_DEG
+    return Regularity(font.is_upright and bool(is_even),
+                      len(sure_keys) < MIN_SURE_LETTERS or bool(np.median(level_distances) <= MAX_LEVEL_SCATTER_UPM))
+
+
+def even_out_letters(letters: dict[str, Contours], typeface: Regularity = Regularity()) -> dict[str, Contours]:
     """The outlines of one font's letters, in font units on their baseline, made even (see the module docstring)."""
-    polylines = {k: _extract_body([_flatten_contour(c) for c in v]) for k, v in letters.items()
-                 if any(len(c) > 1 for c in v)}
-    if not polylines:
-        return letters
-    plain_letters = {k: _strip_accents(k) for k in polylines}
-    font_lean = _measure_font_lean([body for k, body in polylines.items() if plain_letters[k][0] in STEMMED_LETTERS]
-                                   or list(polylines.values()))
-    shears = {}
-    for key, body in polylines.items():
-        lean = _measure_stem_lean(body, 0.0) if font_lean == 0 and set(plain_letters[key]) & STEMMED_LETTERS else None
-        shears[key] = 0.0 if lean is None or abs(lean) > MAX_CORRECTED_LEAN_DEG else -np.tan(np.radians(lean))
-        for polyline in body:
-            polyline[:, 0] += shears[key] * polyline[:, 1]
-    ends = {k: tuple(_measure_end(body, side, plain_letters[k], font_lean == 0) for side in (-1, 1))
-            for k, body in polylines.items()}
-    pointed_ends = {(k, side) for k in polylines for side in (0, 1) if plain_letters[k] in POINTED_END_LETTERS[side]}
-    kinds = {k: _find_end_kinds(plain_letters[k]) for k in polylines}
-    levels = {}
-    for side, outward in enumerate((-1, 1)):
-        for kind in {k[side] for k in kinds.values()} - {""}:
-            ends_of_kind = [ends[k][side] for k in polylines if kinds[k][side] == kind]
-            flat_ys, round_ys = ([e.y for e in ends_of_kind if e.flat == is_flat] for is_flat in (True, False))
-            levels[side, kind, True] = _find_levels(flat_ys, side == 0 and kind != "hanging")
-            levels[side, kind, False] = [_place_round_level(y, levels[side, kind, True], outward)
-                                         for y in _find_levels(round_ys, False)]
-
-    def find_goal(key: str, side: int) -> float:
-        """Where the letter's end belongs. A font with few flags has them end with the other short letters."""
-        end, kind = ends[key][side], kinds[key][side]
-        candidate_levels = []
-        for is_flat in {end.flat, True} if (key, side) in pointed_ends else {end.flat}:
-            candidate_levels += levels.get((side, kind, is_flat)) or (levels.get((side, "short", is_flat), [])
-                                                                      if kind == "flag" else [])
-        return _snap_to_level(end, candidate_levels)
-
-    goals = {k: (find_goal(k, 0), find_goal(k, 1)) for k in polylines}
+    font = _measure_font(letters, typeface.is_upright)
+    goals = {k: tuple(_snap_to_level(font.ends[k][side], _list_levels(font, k, side)) for side in (0, 1))
+             for k in font.polylines}
 
     def move_point(key: str, point: tuple[float, float]) -> tuple[float, float]:
-        bottom_end, top_end = ends[key]
-        x, y = point[0] + shears[key] * point[1], point[1]
+        x, y = point[0] + font.shears[key] * point[1], point[1]
+        if not typeface.is_level:
+            return x, y
+        bottom_end, top_end = font.ends[key]
         height_share = float(np.clip((y - bottom_end.y) / max(top_end.y - bottom_end.y, 1.0), 0, 1))
         y -= (1 - height_share) * bottom_end.slope * (x - bottom_end.middle) + height_share * top_end.slope * (
             x - top_end.middle
@@ -152,12 +152,12 @@ def even_out_letters(letters: dict[str, Contours]) -> dict[str, Contours]:
         height_share = float(np.clip((y - bottom_end.y) / max(top_end.y - bottom_end.y, 1.0), 0, 1))
         y += (1 - height_share) * (bottom_goal - bottom_end.y) + height_share * (top_goal - top_end.y)
         for side, (end, goal) in enumerate(((bottom_end, bottom_goal), (top_end, top_goal))):
-            if end.flat and (key, side) not in pointed_ends and end.flat_x_range[0] <= x <= end.flat_x_range[1]:
+            if end.flat and not font.is_pointed(key, side) and end.flat_x_range[0] <= x <= end.flat_x_range[1]:
                 y = float(_press_bumps(np.float64(y), goal))
         return x, y
 
-    return {k: [[(c[0], *(move_point(k, p) for p in c[1:])) for c in contour] for contour in v] if k in polylines else v
-            for k, v in letters.items()}
+    return {k: [[(c[0], *(move_point(k, p) for p in c[1:])) for c in contour] for contour in v]
+            if k in font.polylines else v for k, v in letters.items()}
 
 
 @dataclass
@@ -169,6 +169,70 @@ class _LetterEnd:
     slope: float = 0.0
     middle: float = 0.0  # the x its slope turns about
     flat_x_range: tuple[float, float] = (-np.inf, np.inf)  # the x between which it is flat
+
+
+@dataclass
+class _MeasuredFont:
+    """A font's letters as they stand and end, by key; those without an outline are left out."""
+
+    is_upright: bool  # no italic
+    polylines: dict[str, list[np.ndarray]]  # each letter's body, set upright where it is to be
+    plain_letters: dict[str, str]  # without their accents
+    leans: dict[str, float | None]  # degrees that the stems lean, before; None where there are none
+    shears: dict[str, float]  # what sets the letter upright
+    ends: dict[str, tuple[_LetterEnd, _LetterEnd]]  # below and above
+    # of each side (0: below), kind of ends (_find_end_kinds), and flat ends or rounds
+    levels: dict[tuple[int, str, bool], list[float]]
+
+    def is_pointed(self, key: str, side: int) -> bool:
+        return self.plain_letters[key] in POINTED_END_LETTERS[side]
+
+
+def _measure_font(letters: dict[str, Contours], sets_upright: bool = True) -> _MeasuredFont:
+    """How a font's letters stand and end, and the levels they share, once their stems are set upright."""
+    polylines = {k: _extract_body([_flatten_contour(c) for c in v]) for k, v in letters.items()
+                 if any(len(c) > 1 for c in v)}
+    plain_letters = {k: _strip_accents(k) for k in polylines}
+    stemmed = {k: body for k, body in polylines.items() if set(plain_letters[k]) & STEMMED_LETTERS}
+    telling = [body for k, body in polylines.items() if plain_letters[k][0] in STEMMED_LETTERS]
+    is_upright = not polylines or _measure_font_lean(telling or list(polylines.values())) == 0
+    leans = {k: _measure_stem_lean(body, 0.0) if is_upright and k in stemmed else None
+             for k, body in polylines.items()}
+    shears = {}
+    for key, body in polylines.items():
+        is_mended = sets_upright and leans[key] is not None and abs(leans[key]) <= MAX_CORRECTED_LEAN_DEG
+        shears[key] = -float(np.tan(np.radians(leans[key]))) if is_mended else 0.0
+        for polyline in body:
+            polyline[:, 0] += shears[key] * polyline[:, 1]
+    ends = {k: tuple(_measure_end(body, side, plain_letters[k], is_upright) for side in (-1, 1))
+            for k, body in polylines.items()}
+    levels = _find_font_levels(ends, plain_letters)
+    return _MeasuredFont(is_upright, polylines, plain_letters, leans, shears, ends, levels)
+
+
+def _find_font_levels(ends: dict[str, tuple[_LetterEnd, _LetterEnd]], plain_letters: dict[str, str]
+                      ) -> dict[tuple[int, str, bool], list[float]]:
+    """The levels at which each kind of letters ends below and above, its flat ends and its rounds."""
+    kinds = {k: _find_end_kinds(plain) for k, plain in plain_letters.items()}
+    levels = {}
+    for side, outward in enumerate((-1, 1)):
+        for kind in {k[side] for k in kinds.values()} - {""}:
+            ends_of_kind = [ends[k][side] for k in ends if kinds[k][side] == kind]
+            flat_ys, round_ys = ([e.y for e in ends_of_kind if e.flat == is_flat] for is_flat in (True, False))
+            levels[side, kind, True] = _find_levels(flat_ys, side == 0 and kind != "hanging")
+            levels[side, kind, False] = [_place_round_level(y, levels[side, kind, True], outward)
+                                         for y in _find_levels(round_ys, False)]
+    return levels
+
+
+def _list_levels(font: _MeasuredFont, key: str, side: int) -> list[float]:
+    """The levels that the letter may end on. A font with few flags has them end with the other short letters."""
+    end, kind = font.ends[key][side], _find_end_kinds(font.plain_letters[key])[side]
+    levels = []
+    for is_flat in {end.flat, True} if font.is_pointed(key, side) else {end.flat}:
+        levels += font.levels.get((side, kind, is_flat)) or (font.levels.get((side, "short", is_flat), [])
+                                                             if kind == "flag" else [])
+    return levels
 
 
 def _extract_body(polylines: list[np.ndarray]) -> list[np.ndarray]:

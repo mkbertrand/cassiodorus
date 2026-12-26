@@ -1,7 +1,11 @@
-"""Letters of a font made even: feet and tops on common levels, upright stems, and good type left as it is."""
+"""Letters of a font made even: feet and tops on common levels, upright stems, and good type left as it is; but not a
+typeface that is uneven by design."""
 
 import math
 import unittest
+from unittest.mock import patch
+
+import numpy as np
 
 from cassiodorus.shared.model import (
     Book,
@@ -15,8 +19,15 @@ from cassiodorus.shared.model import (
     Word,
     to_alternate_character,
 )
-from cassiodorus.stages.font_loop.letter_evening import even_out_letters, share_bodies
-from cassiodorus.stages.font_loop.font_builder import _is_mostly_fraktur
+from cassiodorus.stages.font_loop.letter_evening import (
+    Regularity,
+    even_out_letters,
+    measure_regularity,
+    share_bodies,
+)
+from cassiodorus.stages.font_loop import font_builder
+from cassiodorus.stages.font_loop.average_shapes import _Shape
+from cassiodorus.stages.font_loop.font_builder import _even_out_shapes, _is_mostly_fraktur
 
 CAPITAL, SHORT, TALL, FIGURE = 700, 450, 730, 660
 K = 0.5523  # a quarter circle's control points
@@ -58,6 +69,81 @@ def good_type() -> dict[str, list]:
             **{c: ring(-12, FIGURE + 12) for c in "03689"}, ",": ring(-150, 90, 100)}
 
 
+def move_letters(letters: dict[str, list], distance: float) -> dict[str, list]:
+    """Each letter set higher or lower than the last, by up to the distance."""
+    moved = {}
+    for letter_idx, (key, contours) in enumerate(letters.items()):
+        rise = distance * ((letter_idx * 7) % 11 - 5) / 5
+        moved[key] = [[(c[0], *((x, y + rise) for x, y in c[1:])) for c in contour] for contour in contours]
+    return moved
+
+
+def lean_letters(letters: dict[str, list], degrees: float) -> dict[str, list]:
+    """The letters leaning, one to the right and the next to the left."""
+    return {key: [[(c[0], *((x + (-1) ** letter_idx * math.tan(math.radians(degrees)) * y, y) for x, y in c[1:]))
+                   for c in contour] for contour in contours]
+            for letter_idx, (key, contours) in enumerate(letters.items())}
+
+
+class RegularityTest(unittest.TestCase):
+    def measure(self, letters: dict[str, list], print_count: int = 40) -> Regularity:
+        return measure_regularity(letters, dict.fromkeys(letters, print_count))
+
+    def test_good_type_is_even(self):
+        self.assertEqual(self.measure(good_type()), Regularity(is_upright=True, is_level=True))
+
+    def test_small_faults_do_not_make_a_typeface_uneven(self):
+        self.assertEqual(self.measure(move_letters(lean_letters(good_type(), 0.4), 4)), Regularity(True, True))
+
+    def test_letters_that_dance_are_meant_to(self):
+        for distance in (15, 40):  # around levels that can still be told, and with none left
+            self.assertEqual(self.measure(move_letters(good_type(), distance)),
+                             Regularity(is_upright=True, is_level=False))
+
+    def test_stems_that_lean_both_ways_are_meant_to(self):
+        self.assertEqual(self.measure(lean_letters(good_type(), 1.5)), Regularity(is_upright=False, is_level=True))
+
+    def test_letters_with_few_prints_do_not_tell(self):
+        uneven = move_letters(lean_letters(good_type(), 1.5), 40)
+        self.assertEqual(self.measure(uneven, print_count=9), Regularity(True, True))
+        few_sure = dict.fromkeys(uneven, 1) | dict.fromkeys("HIKL", 40)
+        self.assertEqual(measure_regularity(uneven, few_sure), Regularity(True, True))
+
+    def test_faults_of_letters_with_few_prints_do_not_count(self):
+        letters = good_type()
+        rare = {k: v for k, v in letters.items() if k in "BDEFHIKLMNPRTCGOS1247"}
+        mixed = letters | move_letters(lean_letters(rare, 1.5), 40)
+        counts = {k: 1 if k in rare else 40 for k in letters}
+        self.assertEqual(measure_regularity(mixed, counts), Regularity(True, True))
+
+    def test_an_italic_is_level_but_not_upright(self):
+        slant = math.tan(math.radians(14))
+        letters = {k: [[(c[0], *((x + slant * y, y) for x, y in c[1:])) for c in contour] for contour in v]
+                   for k, v in good_type().items()}
+        self.assertFalse(self.measure(letters).is_upright)
+
+    def test_the_font_builder_goes_by_it(self):
+        dancing = move_letters(good_type(), 15)
+        for print_count, is_kept in ((40, True), (3, False)):  # three prints of each letter do not tell
+            shapes = {k: _Shape(k, np.zeros((1, 1), np.float32), print_count, (0, 1), contours=contours)
+                      for k, contours in dancing.items()}
+            _even_out_shapes(shapes)
+            moved = farthest(dancing, {k: shape.contours for k, shape in shapes.items()}, 1)
+            self.assertEqual(moved < 0.01, is_kept)
+
+    def test_the_font_builder_straightens_strokes_but_sets_only_an_even_typefaces_upright(self):
+        for letters, is_even in ((good_type(), True), (move_letters(good_type(), 15), False),
+                                 (lean_letters(good_type(), 1.5), False)):
+            shapes = {k: _Shape(k, np.zeros((1, 1), np.float32), 40, (0, 1), contours=contours)
+                      for k, contours in letters.items()}
+            with patch.object(font_builder, "straighten_strokes", side_effect=lambda letters, _: letters) as straighten:
+                _even_out_shapes(shapes)
+            self.assertEqual(straighten.call_args.args[1], is_even)
+
+    def test_no_letters(self):
+        self.assertEqual(measure_regularity({}, {}), Regularity(True, True))
+
+
 class EvenTest(unittest.TestCase):
     def test_good_type_stays_as_it_is(self):
         letters = good_type()
@@ -94,6 +180,19 @@ class EvenTest(unittest.TestCase):
         letters = good_type() | {"H": serifed(0, CAPITAL, lean=1.5)}
         stem = [p for c in even_out_letters(letters)["H"][0] for p in c[1:]][3:5]
         self.assertAlmostEqual(stem[0][0], stem[1][0], delta=1.5)
+
+    def test_a_typeface_that_dances_keeps_its_heights(self):
+        letters = move_letters(good_type() | {"H": serifed(0, CAPITAL, lean=1.5)}, 6)
+        even = even_out_letters(letters, Regularity(is_upright=True, is_level=False))
+        self.assertLess(farthest(letters, even, 1), 0.01)
+        stem = [p for c in even["H"][0] for p in c[1:]][3:5]
+        self.assertAlmostEqual(stem[0][0], stem[1][0], delta=1.5)  # but its stems stand upright
+
+    def test_a_typeface_with_leaning_stems_keeps_them(self):
+        letters = move_letters(lean_letters(good_type(), 1.5), 6)
+        even = even_out_letters(letters, Regularity(is_upright=False, is_level=True))
+        self.assertLess(farthest(letters, even, 0), 0.01)
+        self.assertAlmostEqual(ends(even["I"])[0], 0, delta=0.5)  # but its letters stand on the baseline
 
     def test_an_italic_keeps_its_slant(self):
         slant = math.tan(math.radians(14))

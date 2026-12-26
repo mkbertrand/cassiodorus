@@ -20,6 +20,7 @@ from cassiodorus.shared.core.worker_processes import run_in_order, create_proces
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Baseline, Book, Box, Line, Page
 from .letter_redrawing import AveragedLetter, LetterNetwork, redraw_letters
+from .outline_smoothing import estimate_edge_errors
 from .print_agreement import (
     MIN_MAX_SCORE_BAR,
     MAX_SHIFT_X_TRUSTED_PX,
@@ -123,6 +124,7 @@ class _Shape:
     level: float = 0.5  # darkness the mean is cut at: half, once its blur is taken out
     own_area: np.ndarray | None = None  # where ink can be the letter's own, and no neighbour's; None: anywhere
     sharpened: np.ndarray | None = None  # the mean without its blur, of a letter that was drawn anew; else None
+    edge_errors: np.ndarray | None = None  # canvas pixels that the mean's edge may be off, pixel by pixel
 
     def to_canvas_u(self, units: float) -> float:
         return units * CANVAS_EM_PX / UNITS_PER_EM + _compute_canvas_size()[0] / 2
@@ -248,7 +250,8 @@ def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Pr
         for key in {p.key for p in label_prints}:
             scores = sorted(p.score for p in label_prints if p.fits and p.key == key)
             min_scores[key] = scores[int((1 - AVERAGED_PRINTS_SHARE) * len(scores))] if len(scores) >= 4 else -1.0
-    sums = {key: np.zeros((height, width), np.float64) for key in min_scores}
+    # of each shape's prints, their darkness and its square
+    sums = {key: np.zeros((2, height, width), np.float64) for key in min_scores}
     counts = {key: 0 for key in min_scores}
 
     def sum_page(page: Page, gray: np.ndarray):
@@ -257,8 +260,8 @@ def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Pr
         for print_ in sampled_by_page[page.index]:
             if print_.fits and print_.score >= min_scores[print_.key]:
                 drawn = _draw_on_canvas(gray, print_, levels[id(print_.line)])
-                part_sums[print_.key] = (part_sums[print_.key] + drawn
-                                         if print_.key in part_sums else drawn.astype(np.float64))
+                both = np.stack([drawn, np.square(drawn, dtype=np.float64)])
+                part_sums[print_.key] = part_sums[print_.key] + both if print_.key in part_sums else both
                 part_counts[print_.key] += 1
                 print_.is_averaged = True
         return part_sums, part_counts
@@ -266,7 +269,9 @@ def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Pr
     for _, part in _walk_pages_with_progress(book, workspace, set(sampled_by_page), sum_page, workers,
                                              "averaging: summing prints"):
         _add_to_sums(sums, counts, part)
-    means = {key: (sums[key] / counts[key]).astype(np.float32) for key in sums if counts[key]}
+    means = {key: (sums[key][0] / counts[key]).astype(np.float32) for key in sums if counts[key]}
+    edge_errors = estimate_edge_errors(means, {key: sums[key][1] / counts[key] for key in means}, counts)
+    sums.clear()
 
     # where each letter's cut lies in its mean, and the part of the mean around it
     clipped = {label: len(label) == 1 and any(p.is_clipped for p in ps) for label, ps in prints.items()}
@@ -297,7 +302,7 @@ def _average_prints(book: Book, workspace: Workspace, prints: dict[str, list[_Pr
         own_area = cv2.resize(own_area, (width, height), interpolation=cv2.INTER_LINEAR) >= 0.5
         groups = (sum(p.group == 0 for p in label_prints), sum(p.group == 1 for p in label_prints))
         shapes[key] = _Shape(key, sharpened, counts[key], cuts[key], groups=groups, clip=clipped.get(key, False),
-                             own_area=own_area)
+                             own_area=own_area, edge_errors=edge_errors[key])
     log.info("font loop: %d shapes sharpened by %.1f canvas pixels, solid ink %.2f", len(shapes), blur, ink)
     if letter_network is not None and blur >= MIN_REDRAWING_BLUR_PX:
         _redraw_shapes(shapes, means, sharpened_columns, prints, blur, ink, letter_network)

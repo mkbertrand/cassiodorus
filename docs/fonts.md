@@ -31,7 +31,7 @@ A finished font may not break these. The exceptions below are part of them.
 
 | # | Rule | Allowed error | Status |
 |---|---|---|---|
-| 5 | Serifs and bars are straight and level, without bumps. | 2 units | In part: slopes are levelled and bumps up to 8 units pressed to a fifth; larger ones are not |
+| 5 | Straight strokes, serifs and bars are straight, and upright or level where the type is; no outline has bumps that the letter's prints do not agree on. | 2 units | In part: every outline of a letter or figure is smoothed as far as its prints leave it uncertain; in letters made of straight strokes alone (such as I, M or v), runs that stay within 4.5 units of a line are drawn as one; in all letters slopes are levelled and bumps in flat ends up to 8 units pressed to a fifth. Larger bumps in the stems of letters with curves (b, n, R) are not mended yet |
 | 6 | The main stems of a font's lowercase letters share one thickness. | 6% | Tried, not in force (see below) |
 | 7 | An accented lowercase letter is the plain letter plus an accent: é has the e of the font. | none | In force, unless the accent touches the letter |
 | 8 | Every letter is whole and clean. It has the right number of pieces and holes (o has one hole, i two pieces), and no specks, cracks or bits of its neighbour. | none | In force for Latin letters and figures; a large part or hole that does not belong stays, but for the next letter's under the hook of an "f" or the arm of a "T"; of two shapes of a letter, one without its dot is not kept; capitals of Fraktur may have loose strokes; ornamented letters keep the holes and parts of their design |
@@ -55,6 +55,23 @@ The average of a letter's prints already has its own thickness, and evening it o
 - **Sloped tops** (b, d, h, k, l in many faces) and **old-style figures** keep their design.
 - **Accented capitals** were sometimes cut lower to make room for the accent. Rule 7 is for lowercase letters only.
 - **Ornate initials** follow rule 8 only.
+
+### Is it the design, or our drawing?
+
+Most typefaces are even, but some are not: cut by hand (IM Fell), or drawn to look so (Comic Sans). The rules must not
+tidy these. Two questions tell design from fault:
+
+- **Do the letter's prints agree?** Wear, ink and the scan differ from print to print, but the design is in all of them.
+  A bump in an outline stays where it is larger than what the letter's prints leave uncertain there, and goes where it
+  is not. This is asked at every point of every outline, in every font.
+- **Are the best printed letters even?** In an even typeface the letters with ten prints or more end on common levels
+  and stand upright. Where the middle one of their ends is more than 5 units off the levels, rules 1 to 3 are not
+  applied to the font; where the middle one of their stems leans more than 0.7°, rule 4 is not. In either case straight
+  strokes are drawn straight, but keep their own angle. With fewer than five such letters, the font is taken to be even.
+
+On simulated books IM Fell, Comic Neue and Punk Nova were told from nine even typefaces. Almendra, which is less uneven,
+passed for even in one of its two prints. With both questions 88 letters of IM Fell came closer to the true ones and 9
+farther; with the first alone, 53 and 28.
 
 ### When a letter does not fit
 
@@ -85,7 +102,8 @@ rules. "Farthest" is the letter farthest from its font's usual level.
 - The largest figures for capitals come from letters that are misread or badly built.
 - One published italic has stems up to 3.1° off its slant, so rule 4 needs a looser limit for italics.
 - Capitals' stems are left out of rule 6: the measurement does not yet tell a stem from the bowl of a P or R.
-- No Fraktur font has been measured yet. Rules 1 to 5 stay off for Fraktur until one has.
+- No Fraktur font has been measured yet. Rules 1 to 5 stay off for Fraktur until one has, but
+  for the smoothing of rule 5.
 
 ## Which fonts a book gets
 

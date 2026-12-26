@@ -18,6 +18,7 @@ from cassiodorus.shared.model import (Baseline, Book, Box, Glyph, Line, Page, Pa
 from cassiodorus.stages.font_loop import font_file, font_builder, average_shapes
 from cassiodorus.stages.emit import latex_words
 from cassiodorus.stages.font_loop.font_file import _Spacing, _write_font
+from cassiodorus.stages.font_loop.letter_evening import _flatten_contour
 from cassiodorus.stages.font_loop.letter_outlines import _extract_glyph_bitmap, _parse_svg_paths, _trace_outline
 from cassiodorus.stages.font_loop.letter_positions import _compute_advance, set_origins
 from cassiodorus.stages.font_loop.average_shapes import (CANVAS_XHEIGHT_PX, UNITS_PER_EM, XHEIGHT_EM,
@@ -52,6 +53,31 @@ class ParseTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("potrace"), "potrace not installed")
 class TraceTest(unittest.TestCase):
+    def test_bumps_are_smoothed_where_the_prints_leave_them_uncertain(self):
+        height, width = _compute_canvas_size()[::-1]
+        base, angles = int(round(compute_baseline_row())), np.linspace(0, 2 * np.pi, 720, endpoint=False)
+
+        def measure_bumps(label: str, error_px: float | None) -> float:
+            """How far the outline of a disc with a wavy edge strays from a circle, in font units."""
+            mean, radii = np.zeros((height, width), np.float32), 50 + 0.5 * np.sin(16 * angles)
+            points = np.stack([width / 2 + radii * np.cos(angles), base - 50 + radii * np.sin(angles)], axis=1)
+            cv2.fillPoly(mean, [np.round(points * 16).astype(np.int32)], 1.0, cv2.LINE_AA, 4)
+            shape = _Shape(label, mean, prints=10, cut=(0, width))
+            if error_px is not None:
+                shape.edge_errors = np.full(mean.shape, error_px, np.float32)
+            _trace_outline(shape)
+            self.assertIsNone(shape.edge_errors)
+            outline = _flatten_contour(shape.contours[0])
+            angle = np.arctan2(*(outline - (outline.max(0) + outline.min(0)) / 2).T)
+            radius = np.hypot(*(outline - (outline.max(0) + outline.min(0)) / 2).T)
+            return float(np.std(np.interp(angles - np.pi, *np.stack([angle, radius])[:, np.argsort(angle)])))
+
+        bumps = measure_bumps("o", None)
+        self.assertGreater(bumps, 1.5)
+        self.assertLess(measure_bumps("o", 3.0), bumps / 3)
+        self.assertGreater(measure_bumps("o", 0.01), 0.8 * bumps)  # all prints have them
+        self.assertEqual(measure_bumps("*", 3.0), bumps)  # a sign or an ornament keeps its outline
+
     def test_outline_in_font_units(self):
         shape = ring("o", 90)
         _trace_outline(shape)

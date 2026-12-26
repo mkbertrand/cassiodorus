@@ -36,7 +36,7 @@ import numpy as np
 
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Baseline, Book, Font, TextStyle, fit_ink_baseline
-from .letter_evening import even_out_letters, share_bodies
+from .letter_evening import even_out_letters, measure_regularity, share_bodies
 from .font_file import _Spacing, _measure_spacing, _write_font
 from .letter_gaps import separate_letters
 from .letter_wholeness import mend_letters, merge_incomplete_shapes
@@ -45,6 +45,7 @@ from .letter_outlines import _extract_glyph_bitmap, _trace_outline, _measure_x_e
 from .letter_positions import set_origins
 from .loop_files import find_font_path
 from .average_shapes import _average_prints, _measure_line_xheights, _Print, _Shape
+from .straight_strokes import straighten_strokes
 
 
 log = logging.getLogger(__name__)
@@ -248,8 +249,11 @@ def _is_mostly_fraktur(book: Book, style: TextStyle) -> bool:
 
 
 def _even_out_shapes(shapes: dict[str, _Shape]) -> None:
-    """Make the traced letters of a font even among each other."""
-    for label, contours in share_bodies(even_out_letters({k: s.contours for k, s in shapes.items()
-                                                          if s.contours})).items():
+    """Make the traced letters of a font even among each other, as far as its typeface is, and their straight strokes
+    straight."""
+    letters = {k: s.contours for k, s in shapes.items() if s.contours}
+    typeface = measure_regularity(letters, {k: shapes[k].prints for k in letters})
+    letters = straighten_strokes(even_out_letters(letters, typeface), typeface.is_upright and typeface.is_level)
+    for label, contours in share_bodies(letters).items():
         shapes[label].contours = contours
         shapes[label].x_min, shapes[label].x_max = _measure_x_extent(contours)

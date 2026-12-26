@@ -95,10 +95,29 @@ One font per style, from every glyph the readers and the clusterer labelled with
    for others: worn feet can look round. An accented lowercase letter gets the plain letter's body under its own accent,
    if the two are of one height within 40 units and of one width within 90: the end of a hairline may be lost in one.
    On books printed and scanned by the simulator, the letters' ends lie half as far from the true font's as before (the
-   median: Old Standard 2.8 → 1.1 units, Theano Didot 2.7 → 1.0, a condensed face 2.2 → 0.6, italic 2.8 → 1.0). A face
-   whose own feet are uneven loses its unevenness: IM Fell, copied from prints of the 17th century, 2.4 → 6.1. Sixteen
+   median: Old Standard 2.8 → 1.1 units, Theano Didot 2.7 → 1.0, a condensed face 2.2 → 0.6, italic 2.8 → 1.0). Sixteen
    published fonts pass nearly unchanged: their median letter moves by 0 to 5 units. Fraktur, which stands on points,
    is left out until that is measured.
+   Straight strokes are then drawn straight (`stages/font_loop/straight_strokes.py`), in letters that have no others:
+   A, E, F, H, I, K to N, T, V to Z, i, k, l, v to z and 1. A run of the outline of 110 units or more that stays within
+   4.5 units of a line, and does not bend, becomes that line; two such runs with a small step between them become one.
+   In an upright font nearly upright runs are set upright, and nearly level ones level, among them flat ends from 48
+   units on. A line ends in the corner beside it, or where the traced outline meets it. Curves and the brackets of
+   serifs stay as they were traced.
+   A typeface that is uneven by design is left so. `measure_regularity` looks at the letters with ten prints or more: how
+   far they end off the levels, and how far their stems lean, in the middle one of them. Nine even typefaces, printed
+   worn or few times, measure up to 3.8 units and 0.6°; IM Fell and Comic Neue 6 to 11 units, Punk Nova 25 or more and at
+   least 0.95°. From 5 units on no letter is set on a level, from 0.7° on none is set upright. Straight strokes are
+   drawn straight there too, but at the angle they have.
+   Before all this, each outline is smoothed as it is traced (`stages/font_loop/outline_smoothing.py`), as far as the
+   prints do not vouch for it. Every point of it is set on a cubic fitted to 240 units of the outline around it, corners of
+   more than 38° being kept. What that takes away is given back where it is larger than the edge's standard error, which
+   comes from how much the prints differ there and how steep the edge of their average is. A letter with few prints cannot
+   tell how much they differ; the font's usual difference counts for it as much as four prints.
+   Together, on simulated books in a worn print and in one with few prints of each letter, this took 863 letters of
+   twelve typefaces closer to the true ones and 172 farther: of the uneven ones IM Fell 88 and 9, Comic Neue 91 and 8,
+   Punk Nova 63 and 21; of the even ones Old Standard 64 and 20, its italic 75 and 4, Libre Caslon 66 and 14. In three
+   blackletter faces, which are only smoothed, it was 136 and 48.
 4. **Space.** Every word gives one equation: its measured ink width equals the sum of its letters'
    ink widths plus their side bearings between them. Least squares (with a pull toward equal bearings
    on symmetric letters, and for rare ones toward a tenth of the x-height or, in a font of capitals, half its usual gap)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 
@@ -16,6 +17,7 @@ from .average_shapes import (
     compute_baseline_row,
     _Shape,
 )
+from .outline_smoothing import smooth_contour
 
 
 MAX_OVERHANG_X_HEIGHTS = 0.4  # x-heights a glyph may reach past its cut before it is taken to have caught a neighbour
@@ -44,7 +46,19 @@ def _trace_outline(shape: _Shape) -> None:
 
     shape.contours = [[(c[0], *[to_font_units(pt) for pt in c[1:]]) for c in contour]
                       for contour in _parse_svg_paths(svg)]
+    if shape.edge_errors is not None and shape.label[:1].isalnum():
+        shape.contours = [smooth_contour(c, functools.partial(_measure_errors, shape)) for c in shape.contours]
+    shape.edge_errors = None  # as large as the mean, and of no more use
     shape.x_min, shape.x_max = _measure_x_extent(shape.contours)
+
+
+def _measure_errors(shape: _Shape, points: np.ndarray) -> np.ndarray:
+    """How far, in font units, the shape's edge may be off at points of its outline."""
+    height, width = shape.edge_errors.shape
+    units_per_pixel = UNITS_PER_EM / CANVAS_EM_PX
+    x = np.clip(points[:, 0] / units_per_pixel + width / 2, 0, width - 1).astype(np.float32)
+    y = np.clip(compute_baseline_row() - points[:, 1] / units_per_pixel, 0, height - 1).astype(np.float32)
+    return cv2.remap(shape.edge_errors, x[None], y[None], cv2.INTER_LINEAR)[0] * units_per_pixel
 
 
 def _enlarge_glyph_bitmap(shape: _Shape) -> np.ndarray:
