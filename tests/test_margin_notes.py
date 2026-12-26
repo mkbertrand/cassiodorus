@@ -6,7 +6,9 @@ import cv2
 import numpy as np
 
 from cassiodorus.shared.engines.margin_notes import find_note_gaps
-from cassiodorus.shared.engines.ruled_columns import split_page_into_parts
+from cassiodorus.shared.engines.ruled_columns import PagePart, split_page_into_parts
+from cassiodorus.shared.engines.tesseract_reader import _build_blocks
+from cassiodorus.shared.model import Box, RegionType
 
 HEIGHT, WIDTH = 2200, 1500
 TEXT_LEFT, TEXT_RIGHT, TEXT_TOP, TEXT_BOTTOM = 300, 1300, 200, 2000
@@ -153,6 +155,14 @@ class PagePartsTest(unittest.TestCase):
         part, = split_page_into_parts(draw_page())
         self.assertEqual((0, 0, WIDTH, HEIGHT), (part.box.x, part.box.y, part.box.w, part.box.h))
         self.assertFalse(part.is_margin)
+
+    def test_what_is_read_in_a_margin_is_a_note(self):
+        parts = (PagePart(Box(300, 0, 1200, 2200)), PagePart(Box(0, 0, 300, 2200), is_margin=True))
+        hocr = ('<html xmlns="http://www.w3.org/1999/xhtml"><body><div class="ocr_carea" title="bbox 0 0 200 40">'
+                '<span class="ocr_line" title="bbox 0 0 200 40"><span class="ocrx_word" title="bbox 0 0 200 40; '
+                'x_wconf 90">Luogo</span></span></div></body></html>')
+        blocks = _build_blocks(parts, ((hocr, None), (hocr, None)), (), "p")
+        self.assertEqual([RegionType.TEXT, RegionType.MARGINALIA], [region_type for _, _, region_type, _ in blocks])
 
 
 if __name__ == "__main__":

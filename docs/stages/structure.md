@@ -65,6 +65,7 @@ numbers than the entries they belong to end, and they were set into it, over the
 level with it. They are typed as marginalia and read just before the paragraph they stand beside. Layout had put them
 after all of the page's text; on dev an Italian book of statutes went from 9.41% to 2.70% CER, and the core from
 3.886% to 3.798%. On photographed pages whose lines layout tears apart, a torn-off half of a line can pass for one (the
-Vietnamese dev book: 16.1% → 16.4%).
+Vietnamese dev book: 16.1% → 16.4%). Notes that layout found beside the text before it was read
+([layout](layout.md)) are taken as they are, however close they stand.
 
 Paragraphs, headings, footnote links and line-end hyphens are not yet analyzed as structure.

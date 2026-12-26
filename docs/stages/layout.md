@@ -62,6 +62,15 @@ lines, baselines and text in one pass. This is done around it:
   Rules close together, or one beside a picture or at a frame,
   divide nothing, so tables stay whole, also inside a column. Columns with only white space between them are left to
   Tesseract: a gutter cannot be told from chance by its width alone.
+- **Notes in the margin are read apart from the text** (`shared/engines/margin_notes.py`). Tesseract read across the
+  narrow gap (0.4 letter heights in a Czech history of 1914) between the text and the short notes beside it, so that
+  lines mixed the words of both. The gap shows as an upright band over the whole page with no letter in it, or
+  nearly none, and it may lean with the page. On one side of it many lines of the text begin or end; on the other stand
+  a few lines of smaller type, close by, and no wider than 0.35 of the text. Specks at the scan's edge, line numbers and
+  the ends of words that a tight binding bends away are not in lines of five letters or more, and are not taken for
+  notes. A page with an upright line printed in it is left as it is: it has a table or ruled columns. The page is cut
+  along the gap, and what is read beside the text is typed as marginalia. On 1,150 pages of the 70 dev and check books
+  it finds the 5 pages with such notes and no other, and none in 1,791 pages of the Missale and the Breviary.
 - **Footnotes under a column go behind the other columns** (`shared/engines/footnotes.py`), as the text runs on in the
   next one. Whether the type below a line is smaller is told by the mean height of the small letters: at 300 dpi a
   book's text had letters of 20 pixels, and its notes some of 19 and some of 18, which no single height tells apart.

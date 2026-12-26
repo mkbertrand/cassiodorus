@@ -473,6 +473,11 @@ class SideNoteTest(unittest.TestCase):
                 _block("v", 2, 1760, 500, 60, ["15"]), _block("t", 3, 1712, 700, 200, ["torn off"])]
         self.assertEqual(self._order(*page), [("h", "text"), ("a", "text"), ("v", "text"), ("t", "text")])
 
+    def test_a_note_that_layout_knows_may_stand_close_and_hold_numbers(self):
+        text = [_block("a", 0, 200, 300, 1500, ["Smlouva"] * 8), _block("b", 1, 200, 900, 1500, ["Druhá kniha"] * 9)]
+        note = replace(_block("n", 2, 1712, 910, 200, ["12. 1. 1914."]), type=RegionType.MARGINALIA)
+        self.assertEqual(self._order(*text, note), [("a", "text"), ("n", "marginalia"), ("b", "text")])
+
 
 if __name__ == "__main__":
     unittest.main()
