@@ -49,6 +49,7 @@ gh issue view N --repo mkbertrand/cassiodorus --comments
 - Work on one issue at a time. If it turns out bigger than described, say so in the issue and propose a split rather than widening the pull request.
 - Questions and decisions go in the issue. When the maintainer has to decide something, ask in a comment and add the `needs-decision` label if you can.
 - Found a new problem? Open an issue describing it. Don't fix it inside an unrelated pull request.
+- Other discussion needs? Coordinate in the GH Discussions.
 
 ## Branches and pull requests
 
