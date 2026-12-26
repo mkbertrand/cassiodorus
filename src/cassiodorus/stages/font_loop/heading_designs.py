@@ -28,7 +28,7 @@ import numpy as np
 
 from cassiodorus.shared.core.worker_processes import run_in_order
 from cassiodorus.shared.core.workspace import Workspace
-from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Line, Page, Word
+from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Line, Page, Word, find_enclosing_box
 from .capital_cuts import cut_capitals
 from .letter_boxes import find_letter_boxes
 from .type_sizes import CAPITALS_WITHOUT_TAILS, Heading, TypeSize, is_heading, measure_capital_heights
@@ -162,7 +162,7 @@ def _cut_book(book: Book, workspace: Workspace, headings: list[Heading], size_by
                      for path in (page.images.bilevel, page.images.gray))
         if ink is None or gray is None:
             return [], []
-        cut_headings = [_CutHeading(_correct_height(heading, ink < 128), prints)
+        cut_headings = [_CutHeading(_fit_to_letters(heading, ink < 128), prints)
                         for heading in headings_by_page[page.index]
                         if (prints := _cut_letters(heading.line, ink < 128, gray))]
         text_lines = [line for line in _iterate_text_lines(page) if id(line) in size_by_line and not is_heading(line)]
@@ -179,15 +179,21 @@ def _cut_book(book: Book, workspace: Workspace, headings: list[Heading], size_by
     return cut_headings, text.to_designs()
 
 
-def _correct_height(heading: Heading, ink: np.ndarray) -> Heading:
+def _fit_to_letters(heading: Heading, ink: np.ndarray) -> Heading:
     """The heading as high as its letters' pieces of ink are, where the reader's boxes are clearly higher: they reach up
-    to a rule above it. Its line gets the x-height that goes with that, in place."""
-    heights = [box.h for word in heading.line.words for letter, box, _ in _find_letters(word, ink)
-               if letter in CAPITALS_WITHOUT_TAILS]
+    to a rule above it, and may end beyond the letters too. Its line gets the x-height that goes with that, and the
+    words whose letters are all found get the box of these, in place."""
+    line = heading.line
+    letters_by_word = [_find_letters(word, ink) for word in line.words]
+    heights = [box.h for letters in letters_by_word for letter, box, _ in letters if letter in CAPITALS_WITHOUT_TAILS]
     height = float(np.median(heights)) if heights else heading.height
-    if height >= heading.height * (1 - MAX_BOX_EXCESS_SHARE) or not heading.line.x_height:
+    if height >= heading.height * (1 - MAX_BOX_EXCESS_SHARE) or not line.x_height:
         return heading
-    heading.line.x_height *= height / heading.height
+    line.x_height *= height / heading.height
+    for word, letters in zip(line.words, letters_by_word):
+        if len(letters) == len(word.text) and all(letter in CAPITALS_WITHOUT_TAILS for letter in word.text):
+            word.box = find_enclosing_box([box for _, box, _ in letters])
+    line.box = find_enclosing_box([word.box for word in line.words])
     return replace(heading, height=height)
 
 

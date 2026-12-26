@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -182,15 +183,23 @@ class HeadingDesignsTest(unittest.TestCase):
         self.print_heading("ZOLUN", "ornamented")
         self.assertEqual(self.sort(), [0, 0, 0, 0, 1])
 
-    def test_a_heading_under_a_rule_is_as_high_as_its_letters(self):
-        """The boxes of "IN NATIVITATE" of a missal reached up to a rule, a third of its height above it."""
+    def test_a_heading_under_a_rule_is_as_large_as_its_letters(self):
+        """The boxes of "IN NATIVITATE" of a missal reached up to a rule, a third of its height above it, and the last
+        one ended beyond the letters: the heading was set too high, and then too wide."""
         usual, ruled = self.print_heading("LUNOZLUN"), self.print_heading("LUNOZLUN")
-        box = ruled.words[0].box
+        box, usual_box = ruled.words[0].box, usual.words[0].box
+        inked_columns = np.flatnonzero((self.gray[box.y:box.bottom] < 128).any(0))
         self.gray[box.y - 26:box.y - 22, box.x:box.right] = 30
         for boxed in (ruled, ruled.words[0], *ruled.words[0].glyphs):
             boxed.box = Box(boxed.box.x, box.y - 28, boxed.box.w, boxed.box.bottom - box.y + 28)
+        for boxed in (ruled, ruled.words[0]):
+            boxed.box = replace(boxed.box, w=boxed.box.w + 70)
         self.assertEqual(self.sort(), [0, 0])
         self.assertAlmostEqual(ruled.x_height, usual.x_height, delta=0.02 * usual.x_height)
+        self.assertEqual(ruled.words[0].box,
+                         Box(inked_columns[0], box.y + 4, np.ptp(inked_columns) + 1, HEIGHT))
+        self.assertEqual(ruled.box, ruled.words[0].box)
+        self.assertEqual(usual.words[0].box, usual_box)
 
     def test_a_heading_of_one_known_letter_goes_by_that(self):
         for text, design in (("LUNOZ", "plain"), ("NULLO", "plain"), ("ZONUL", "ornamented"), ("UNZOL", "ornamented"),
