@@ -48,6 +48,13 @@ that found upright rules is taken, or else the one with more columns. In
 the breviary this finds the calendar's six pages as two tables each and both Easter tables; on the dev pages nothing
 changes.
 
+A faint scan keeps a thin rule only in pieces. Pieces in line are one rule where crumbs of it lead from each to the next
+and nothing is printed close beside them; between the stems of figures under each other stand other figures. A level
+rule goes on over its pieces in the same way, also across an upright one. In a table found by its upright rules, a column
+is parted too where its body has a strip without print and at least a tenth of a rule in it. Without this the weather
+table of a newspaper of 1907 was found as two halves of 4 and 18 columns with others left out, and has its 11 now. A rule
+between the page's columns that runs past two tables under each other, with a title between them, belongs to neither.
+
 On 937 dev pages it finds 14 tables on 10 pages, in two books, and nothing that is none. The rules were made on
 these pages, so they do not confirm them: of the tables in 18 other books it finds one and misses at least six.
 

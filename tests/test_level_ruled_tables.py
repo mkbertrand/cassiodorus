@@ -77,6 +77,20 @@ class LevelRuledTableTest(unittest.TestCase):
         self.assertGreater(rule.h, 800)
         self.assertEqual(grid.columns[0], (100, 232))
 
+    def test_a_column_is_parted_at_an_upright_rule_of_which_little_is_left(self):
+        sheet = _draw_feasts()
+        bottom = 200 + 20 * LINE_HEIGHT
+        del sheet.rules[0], sheet.rules[1]  # its upright rules alone have shown the table
+        found = Grid(Box(100, 104, 1000, bottom - 104), [(100, 230), (233, 800), (803, 1100)],
+                     [(210 + n * LINE_HEIGHT, 230 + n * LINE_HEIGHT) for n in range(20)], 184,
+                     [Box(230, 104, 3, bottom - 104), Box(800, 104, 3, bottom - 104)], True)
+        grid, = sheet.find((found,))
+        # between the third column and the fourth there is space, but no rule
+        self.assertEqual([round(left, -1) for left, _ in grid.columns], [100, 230, 400, 800])
+        self.assertEqual([rule.x for rule in grid.strokes], [230, 800, 400])
+        plain, = sheet.find((replace(found, is_ruled=False),))
+        self.assertEqual(plain.columns, found.columns)
+
     def test_a_day_and_its_month_are_one_entry(self):
         """The space between "4" and "Nov" is empty in every row, but narrow, and no rule stands in it."""
         sheet = _draw_feasts()

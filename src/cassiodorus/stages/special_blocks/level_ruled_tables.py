@@ -77,6 +77,7 @@ def add_level_ruled_tables(grids: list[Grid], ink: np.ndarray, lines: list[Line]
         if ((is_only_ruled or len(grid.columns) > _count_columns_side_by_side(inner))
             and covered_area >= MIN_REPLACED_AREA_SHARE * sum(g.box.w * g.box.h for g in inner)):
             grids = [g for g in grids if g not in inner] + _split_side_by_side(ink, grid, rules, line_height)
+    grids = [_part_at_faint_rules(ink, g, rules, line_height) if g.is_ruled else g for g in grids]
     # upright rules alone may show two months as one table
     grids = [half for grid in grids for half in _split_side_by_side(ink, grid, rules, line_height)]
     return [_take_head_under_rule(g, lines, rules, line_height) for g in grids]
@@ -128,6 +129,23 @@ def _build_level_ruled_grid(ink: np.ndarray, outline: list[Box], rules: list[Box
     if len(rows) < MIN_LEVEL_RULED_ROWS or not _are_aligned(pieces, columns, rows, line_height):
         return None
     return Grid(box, columns, rows, round(head_rule.y + head_rule.h / 2), [r for r in upright_rules if r], True)
+
+
+def _part_at_faint_rules(ink: np.ndarray, grid: Grid, rules: list[Box], line_height: float) -> Grid:
+    """The table with a column parted where its body has a strip without print, and in it pieces of an upright rule: too
+    few to be found as one."""
+    body = Box(grid.box.x, grid.head, grid.box.w, grid.box.bottom - grid.head)
+    strips = _find_column_strips(ink, _find_entries(ink, body, rules, line_height), body, rules, line_height)
+    faint_rules = [rule for start, end in strips if any(left < start and end < right for left, right in grid.columns)
+                   and (rule := _find_broken_rule(ink, grid.box, (start, end), rules, line_height,
+                                                  MIN_RULE_IN_STRIP_SHARE)) is not None]
+    if not faint_rules:
+        return grid
+    cuts = [round(rule.x + rule.w / 2) for rule in faint_rules]
+    columns = [part for left, right in grid.columns
+               for part in _find_columns_between([(cut, cut) for cut in cuts if left < cut < right],
+                                                 Box(left, body.y, right - left, body.h))]
+    return replace(grid, columns=columns, strokes=[*grid.strokes, *faint_rules])
 
 
 def _split_side_by_side(ink: np.ndarray, grid: Grid, rules: list[Box], line_height: float) -> list[Grid]:
