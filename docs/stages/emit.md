@@ -13,7 +13,10 @@
   of a paragraph, indented (`\ceindent`), beside a drop cap or a picture (`\cehang`, `\cedrop`), centered, set right. Lines
   that begin and end at the same places beside a picture are a justified block, not lines set right; a line centered beside
   one is centered in the room that is left. Where most lines of a column share their middle but not their edges, as on a
-  title page, all of them are centered and the widest tells the box. Each size of type in a column has its own leading. A line more than a fifth of
+  title page, all of them are centered and the widest tells the box. Each size of type in a column has its own leading, and so
+  does a passage of four lines or more that all stand closer, or farther apart, than the column's others, by 6% or more:
+  a note between two paragraphs may be set in type as high as the text's. (With one leading, every second line of such a
+  passage in a Czech book of 1914 was a sixth of a line too low.) A line more than a fifth of
   the leading off its place begins a paragraph, unless the next line is back in place and it was only measured a little
   off; `\vskip` makes up what the leading does not. A title over two columns has a box of its own, as wide as it is: in the
   first column's box it was squeezed to half its width. A line that fits two columns equally well, as a heading of the

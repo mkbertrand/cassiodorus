@@ -311,6 +311,30 @@ class BlocksTest(unittest.TestCase):
         self.assertRegex(tex, r"\\cesize\{[\d.]+\}\{9\.0\d\}")
         self.assertEqual(tex.count("vskip"), 1)
 
+    def test_a_passage_set_closer_has_its_own_leading(self):
+        """Lines 10 points apart, measured up to 0.2 off, between paragraphs with 12 (a note in type that is as high)."""
+        def column(note_line_count: int) -> str:
+            tops = [40, 52, 64, 76]
+            tops += [tops[-1] + 12 + 10 * n + (-0.2, 0, 0.2)[n % 3] for n in range(note_line_count)]
+            tops += [tops[-1] + 12 * n for n in range(1, 8)]
+            return self.tex(*(line(f"l{n}", "annos dominorum mensi", 20, top, 120) for n, top in enumerate(tops)))
+
+        tex = column(6)
+        self.assertRegex(tex, r"\\cebox\{[\d.]+\}\{[\d.]+\}\{12\.0\d\}")
+        passage = re.findall(r"\{\\cesize\{[\d.]+\}\{(?:10\.0\d|9\.9\d)\}(.*?)\\cefull\}", tex, re.DOTALL)
+        self.assertEqual([text.count("annos") for text in passage], [6])
+        self.assertEqual(tex.count("vskip"), 1)  # before its first line, which stands 12 points below the last
+        self.assertNotIn("cesize", column(2))  # too few to tell
+
+    def test_lines_at_uneven_steps_have_no_leading_of_their_own(self):
+        """The syllables under a chant: farther apart than the text's lines, but each as the music needs it."""
+        tops = [40 + 12 * n for n in range(8)]
+        for step in (15, 19, 15, 19, 15):
+            tops.append(tops[-1] + step)
+        tex = self.tex(*(line(f"l{n}", "annos dominorum mensi", 20, top, 120) for n, top in enumerate(tops)))
+        self.assertNotIn("cesize", tex)
+        self.assertEqual(re.findall(r"vskip([\d.]+)bp", tex), ["3.0", "7.0", "3.0", "7.0", "3.0"])
+
     def test_a_reference_at_the_end_of_a_line_with_few_words(self):
         first, last = line("a", "annos", 20, 52), line("b", "rex", 102.5, 52)
         middle = line("c", "dominorum", 47, 52)
