@@ -246,6 +246,20 @@ class ColumnsTest(unittest.TestCase):
         self.assertTrue(len(left.footnote_rows) == 1 and 1396 <= left.footnote_rows[0] <= 1402
                         and not right.footnote_rows, (left, right))
 
+    def test_footnotes_are_told_by_less_than_a_pixel(self):
+        """Letters of 20 pixels in the text, of 19 and some of 18 in its notes; and as many dots of 7 on either side."""
+        ink = _page()
+        ink[200:1850, 110:690] = 0
+        for top, bottom, heights in ((200, 1390, (20,)), (1420, 1840, (19, 19, 18))):
+            for y in range(top, bottom - 24, 44):
+                for stroke_idx, x in enumerate(range(120, 676, 8)):
+                    ink[y + 20 - heights[stroke_idx % len(heights)] : y + 20, x : x + 3] = 1
+                    ink[y + 28 : y + 35, x : x + 3] = 1
+        ink[200:1850, 699:702] = 1
+        ink[1400:1402, 120:400] = 1
+        _, left, right = split_page_into_parts(ink)
+        self.assertEqual((left.footnote_rows, right.footnote_rows), ((1399,), ()))
+
     def test_a_rule_that_runs_into_a_title_and_an_engraving(self):
         """The stem of a title's letter stands just over the rule, and strokes of the engraving on the letter."""
         ink = np.zeros((HEIGHT, WIDTH), np.uint8)

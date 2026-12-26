@@ -54,6 +54,10 @@ MIN_SECTION_HEIGHT_SHARE = 0.05  # share of the page's height columns above or b
 MIN_FOOTNOTE_RULE_WIDTH_SHARE = 0.15  # share of a column's width a line over its footnotes has at least
 MAX_FOOTNOTE_TYPE_RATIO = 0.94  # height of the letters under it, as a share of those above, at most
 MIN_LETTERS_TO_COMPARE = 15  # letters on each side of it to tell by
+MIN_LETTER_HEIGHT_RATIO = 0.6  # times the height of the print's tall letters: smaller marks are accents, stops or dirt
+# percentiles of the letters' heights between which small letters lie. The mean of so many tells differences below a
+# pixel: at 300 dpi a book's text had letters of 20 pixels, and its notes some of 19 and some of 18
+SMALL_LETTER_PERCENTILES = 10, 50
 MIN_BLANK_BAND_SHARE = 1 / 400  # share of the page's height of a blank band at which a part may end
 MIN_FRAME_LINE_ROWS_SHARE = 0.9  # share of the rows looked at there in which a line of the page's frame has ink
 
@@ -417,22 +421,37 @@ def _add_footnote_rows(column: PagePart, column_ink: np.ndarray, page_width: int
     count, _, stats, _ = cv2.connectedComponentsWithStats(long_runs, connectivity=8)
     footnote_rows = set()
     for _, y, _, h, _ in stats[1:count].tolist():
-        heights_above = _measure_letter_heights(column_ink[max(y - width // 2, 0) : max(y - 2, 0)])
-        heights_below = _measure_letter_heights(column_ink[y + h + 2 :])
-        if h <= max(MAX_RULE_WIDTH_SHARE * page_width, 12) and heights_above is not None and heights_below is not None \
-                and (heights_below / heights_above).min() <= MAX_FOOTNOTE_TYPE_RATIO:
+        height_above = _measure_small_letters(column_ink[max(y - width // 2, 0) : max(y - 2, 0)])
+        height_below = _measure_small_letters(column_ink[y + h + 2 :])
+        if h <= max(MAX_RULE_WIDTH_SHARE * page_width, 12) and height_above is not None and height_below is not None \
+                and height_below / height_above <= MAX_FOOTNOTE_TYPE_RATIO:
             footnote_rows.add(column.box.y + y)
     return replace(column, footnote_rows=tuple(sorted(footnote_rows)))
 
 
 def _measure_letter_heights(ink: np.ndarray) -> np.ndarray | None:
     """How high small and tall letters of a column's print are; None when there are too few."""
-    if not ink.size:
+    heights = _list_letter_heights(ink)
+    return np.percentile(heights, (40, 75)) if len(heights) >= MIN_LETTERS_TO_COMPARE else None
+
+
+def _measure_small_letters(ink: np.ndarray) -> float | None:
+    """How high the small letters of a column's print are, to less than a pixel; None when there are too few letters."""
+    heights = _list_letter_heights(ink)
+    if len(heights) < MIN_LETTERS_TO_COMPARE:
         return None
+    heights = np.sort(heights[heights >= MIN_LETTER_HEIGHT_RATIO * np.percentile(heights, 75)])
+    first, last = (len(heights) * p // 100 for p in SMALL_LETTER_PERCENTILES)
+    return float(heights[first : last + 1].mean())
+
+
+def _list_letter_heights(ink: np.ndarray) -> np.ndarray:
+    """The heights in pixels of a column's pieces of ink that may be letters."""
+    if not ink.size:
+        return np.empty(0)
     _, _, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
     width, w, h = ink.shape[1], stats[1:, 2], stats[1:, 3]
-    letters = h[(h >= 6) & (h <= 0.15 * width) & (w <= 0.2 * width)]
-    return np.percentile(letters, (40, 75)) if len(letters) >= MIN_LETTERS_TO_COMPARE else None
+    return h[(h >= 6) & (h <= 0.15 * width) & (w <= 0.2 * width)]
 
 
 def _find_level_lines(ink: np.ndarray) -> np.ndarray:

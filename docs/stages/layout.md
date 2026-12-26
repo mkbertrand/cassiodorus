@@ -62,8 +62,10 @@ lines, baselines and text in one pass. This is done around it:
   divide nothing, so tables stay whole, also inside a column. Columns with only white space between them are left to
   Tesseract: a gutter cannot be told from chance by its width alone.
 - **Footnotes under a column go behind the other columns** (`shared/engines/footnotes.py`), as the text runs on in the
-  next one. A line with smaller type below it is not enough: newspapers have such lines between articles (52 of 113
-  lines across columns on dev). The print below must also begin with a footnote mark, a figure, a star or a short raised word.
+  next one. Whether the type below a line is smaller is told by the mean height of the small letters: at 300 dpi a
+  book's text had letters of 20 pixels, and its notes some of 19 and some of 18, which no single height tells apart.
+  Accents, stops and dirt are left out of it. Smaller type is not enough: newspapers have such lines between articles
+  (52 of 113 lines across columns on dev). The print below must also begin with a footnote mark, a figure, a star or a short raised word.
   A footnote that goes on from the page before has no mark; it moves when a later line under the same line begins with
   a raised one, and else stays in its column.
 - **Print that was passed over is read again** (`shared/engines/unread_print.py`). Ink the size of letters outside every
