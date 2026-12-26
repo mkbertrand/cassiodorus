@@ -514,7 +514,7 @@ def _build_row(page: Page, line: Line, size: float, font_commands: FontCommands,
     own_sizes = [_find_own_size(w, styles) for w in words]
     steps_by_word = [_measure_letter_steps(w, dpi, font_commands) for w in words]
     line_steps = [word_steps for own_size, word_steps in zip(own_sizes, steps_by_word) if not own_size and word_steps]
-    if row.wide > 1.0 and sum(map(len, line_steps)) >= MIN_STEPS_FOR_LETTERSPACING:
+    if row.wide > 1.0 and line_steps:
         row.wide = _fit_width_ratio(line_steps, size)
     row.letterspacings = [0.0] * len(words)
     if row.wide == 1.0:

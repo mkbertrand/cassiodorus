@@ -91,7 +91,7 @@ class HeadingTest(unittest.TestCase):
             def advance(self, text: str) -> float:
                 return sum({"I": 0.4, "M": 1.0}.get(c, 0.7) for c in text)
 
-        def build_line(widened: float, *added_ems: float, texts: tuple[str, str] = ("PRIMAM", "MISSAM")) -> Line:
+        def build_line(widened: float, *added_ems: float, texts: tuple[str, ...] = ("PRIMAM", "MISSAM")) -> Line:
             x, words = 100.0, []
             for text, added_em in zip(texts, (*added_ems, *added_ems)):
                 glyphs = []
@@ -110,6 +110,12 @@ class HeadingTest(unittest.TestCase):
                 _, _, tex = latex_blocks.build_line_tex(page, build_line(widened, added_em), 100, CMDS, {})
                 self.assertIn(printed_as, tex)
                 self.assertEqual("scalebox" in tex, widened > 1)
+            # a word of five letters tells it as well: the Missale's "MISSA." was set half as wide again
+            for widened, added_em in ((1.4, 0.0), (1.0, 0.48)):
+                short_line = build_line(widened, added_em, texts=("MISSA",))
+                _, _, tex = latex_blocks.build_line_tex(page, short_line, 100, CMDS, {})
+                self.assertEqual("scalebox" in tex, widened > 1)
+                self.assertEqual("cefontAwide" in tex, widened == 1)
             # a numeral set closer than the name before it, "CLEMENTIS VIII.", measures much as if both were widened
             name_and_numeral = build_line(1.0, 0.28, 0.16, texts=("PRAMPA", "IIIIII"))
             self.assertNotIn("scalebox", latex_blocks.build_line_tex(page, name_and_numeral, 100, CMDS, {})[2])
