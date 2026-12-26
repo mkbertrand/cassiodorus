@@ -49,6 +49,7 @@ MIN_LOW_CAP_STROKE_LINE_HEIGHTS = 0.24
 # Q's tail hangs from one half alone
 MAX_PIECE_GAP_LINE_HEIGHTS = 0.25
 MAX_PIECE_TOP_DISTANCE_LINE_HEIGHTS, MAX_PIECE_FOOT_DISTANCE_LINE_HEIGHTS = 0.15, 0.3
+MIN_FIGURES_OF_NUMBER, MIN_NUMBER_CONFIDENCE = 3, 0.85  # of a number that is text, not strokes of decoration
 MIN_SHARE_IN_FRAME = 0.9  # of a drop cap's box in that of another, which is its frame
 PARAGRAPH_NUMBER_PATTERN = re.compile(r"[\dIl|]{1,3}[.,)]")  # a paragraph's number, as Tesseract reads it
 MAX_NUMBER_GAP_LINE_HEIGHTS = 1.2  # line heights from it to the initial
@@ -254,6 +255,14 @@ def find_strokes(ink: np.ndarray, line_height: float) -> tuple[np.ndarray, list[
     return cv2.bitwise_and(grown, ink), boxes, stroke_pixels
 
 
+def count_letters(text: str, confidence: float) -> int:
+    """How many letters a word has, by which text is told from decoration: a stroke may be read as "1", but figures count
+    as letters in a well-read number of three or more ("1596.", "Ps.118.")."""
+    letter_count, figure_count = sum(map(str.isalpha, text)), sum(map(str.isdigit, text))
+    is_number = figure_count >= MIN_FIGURES_OF_NUMBER and confidence >= MIN_NUMBER_CONFIDENCE
+    return letter_count + figure_count if is_number else letter_count
+
+
 def compute_max_rule_thickness(line_height: float, length: float) -> float:
     """How thick a rule of this length may be, in pixels."""
     max_length_share, max_line_heights = MAX_THICKNESS_SHARE_AND_LINE_HEIGHTS
@@ -267,7 +276,7 @@ def _mask_text(shape, words: list[tuple[Box, str, float]], line_height: float,
     title's large type), or a word like that level with them ("IN EPIPHANIA"); and a letter with a full stop right
     before such a word ("V. Glória"). A drop cap misread as one or two tall letters is not among them."""
     mask = np.zeros(shape, np.uint8)
-    well_read = [(box, sum(ch.isalpha() for ch in text)) for box, text, confidence in words
+    well_read = [(box, count_letters(text, confidence)) for box, text, confidence in words
                  if confidence >= min_confidence]
     title_boxes = [box for box, letter_count in well_read
                    if letter_count >= 3 and box.h > MAX_TEXT_HEIGHT_LINE_HEIGHTS * line_height]

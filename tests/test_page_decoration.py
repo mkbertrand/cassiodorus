@@ -22,7 +22,7 @@ from cassiodorus.stages.special_blocks.page_decoration import (_build_layer, _bu
                                                            _read_letters_beside, decorate_page)
 from cassiodorus.stages.special_blocks.ornaments import (Decoration, _find_frame_corners, _find_low_caps,
                                                      _find_touching_letter, _has_rule_end, _is_read_out_of_corner,
-                                                     _join_cap_parts, find_decoration, find_strokes)
+                                                     _join_cap_parts, count_letters, find_decoration, find_strokes)
 
 LH = 40  # line height of the synthetic page
 
@@ -486,6 +486,25 @@ class FrameCornerTest(unittest.TestCase):
             self.assertFalse(np.any((image[area] < 128) & (mask[area] == 0)), text)
 
 
+class FiguresTest(unittest.TestCase):
+    def test_figures_count_in_a_well_read_number(self):
+        for text, confidence, count in (("1596.", 0.93, 4), ("Ps.118.", 0.89, 5), ("1596.", 0.7, 0), ("11", 0.95, 0),
+                                        ("verba", 0.5, 5), ("i1l", 0.95, 2)):
+            self.assertEqual(count_letters(text, confidence), count, text)
+
+    def test_a_number_within_an_ornaments_box_is_text(self):
+        """A frame's corner, and a line's first word above its foot."""
+        img = np.full((1200, 900), 255, np.uint8)
+        cv2.rectangle(img, (100, 900), (128, 1105), 0, -1)
+        cv2.rectangle(img, (100, 1080), (330, 1105), 0, -1)
+        for x in range(150, 230, 22):
+            cv2.rectangle(img, (x, 1004), (x + 14, 1027), 0, -1)
+        for text, confidence, is_text in (("1596.", 0.93, True), ("1596.", 0.7, False), ("11", 0.93, False)):
+            mask = find_decoration(img, LH, [(Box(150, 1000, 80, 32), text, confidence)], []).mask
+            self.assertTrue(mask[900:1106, 100:129].all())
+            self.assertEqual(not mask[1000:1032, 150:230].any(), is_text, (text, confidence))
+
+
 class CapPartsTest(unittest.TestCase):
     def test_an_initial_has_one_box(self):
         stem, bowl, letter_far_off = Box(100, 100, 30, 90), Box(139, 98, 40, 92), Box(192, 100, 40, 90)
@@ -917,7 +936,8 @@ class MisreadCapTest(unittest.TestCase):
         self.assertFalse(_is_misread_cap(Word("Jerosólymis", Box(155, 260, 300, 40), 0.03), cap))  # beside it, touching
 
     def test_a_well_read_word_stays(self):
-        self.assertFalse(_is_misread_cap(Word("Oratio", Box(100, 190, 150, 40), 0.95), Box(100, 200, 80, 90)))
+        for text in ("Oratio", "Ps.118."):
+            self.assertFalse(_is_misread_cap(Word(text, Box(100, 190, 70, 40), 0.89), Box(100, 180, 80, 90)), text)
 
 
 class InitialTest(unittest.TestCase):

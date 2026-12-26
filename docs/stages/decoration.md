@@ -94,6 +94,9 @@ than 10 lines; pages with fewer than 5 are skipped):
 - **Signs before a word**: a single letter counts as no text, for a drop cap may be read as one; but one with a full
   stop, as tall as the text and right before a word ("V. Glória", as ℣ is read), is text and not a leaf of the vine
   beside it. On 110 pages of the Missale that brings back 9 of 565 such signs.
+- **Numbers**: a stroke of an ornament may be read as "1", so figures do not make a word text; but a number of three or
+  more read with a confidence of 0.85 or more does ("1596." beside a frame's corner, "Ps.118." left of an engraved
+  initial). In the Missale five such numbers had gone into the picture, been printed twice or stood in another column.
 - **Words between two words**: the box around a vine covers part of the text beside it, and what stands in it and is no
   well-read word was taken for its leaves: figures ("Psal. 66. Deus"), single letters ("est à me") and badly read words.
   Between two well-read words of its row, up to 1.5 line heights from each, a word or figure of the text's height is text.

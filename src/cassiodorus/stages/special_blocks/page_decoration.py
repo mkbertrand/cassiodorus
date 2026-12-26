@@ -36,7 +36,7 @@ from cassiodorus.shared.model.line_measures import measure_page_line_height
 from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .find_initials import Cap, make_cap_picture
 from .ornaments import (MAX_CAP_HEIGHT_LINE_HEIGHTS, MAX_NUMBER_GAP_LINE_HEIGHTS, MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS,
-                        PARAGRAPH_NUMBER_PATTERN, Decoration, find_decoration)
+                        PARAGRAPH_NUMBER_PATTERN, Decoration, count_letters, find_decoration)
 from .rule_measurement import find_printed_rules
 from .title_letters import take_in_missed_letters
 
@@ -430,7 +430,7 @@ def _is_across_picture(line: Line, before: Box, after: Box, decoration_ink: np.n
 
 def _is_misread_cap(word, cap: Box) -> bool:
     """Whether a word is Tesseract's reading of a drop cap (often with the word beside it swallowed)."""
-    if word.confidence >= 0.8 and sum(c.isalpha() for c in word.text) >= 3:
+    if word.confidence >= 0.8 and count_letters(word.text, word.confidence) >= 3:
         return False  # a well-read word the cap's box reaches over (a heading above an ornate initial)
     word_area, area_in_cap = word.box.w * word.box.h, _measure_overlap_area(word.box, cap)
     if area_in_cap >= MIN_WORD_IN_CAP_SHARE * word_area:
