@@ -3,6 +3,7 @@
 After the pages are read, find_decoration (ornaments.py) finds each page's rules, frames, ornaments and
 drop caps. Then, per page:
 
+- a large letter that the reader left out at the end of a title's word is the word's, no ornament (title_letters.py);
 - words that are misreads of the decoration are dropped: those inside a drop cap, and those whose ink
   is mostly decoration (a frame's edge read as "|", "I" or "`"); lines and regions left empty go too;
 - regions that fell back to an image but hold mostly decoration are dropped: the layer replaces them. Letters in
@@ -36,6 +37,7 @@ from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .find_initials import Cap, make_cap_picture
 from .ornaments import MAX_CAP_HEIGHT_LINE_HEIGHTS, Decoration, find_decoration
 from .rule_measurement import find_printed_rules
+from .title_letters import take_in_missed_letters
 
 MAX_CHANT_STAFF_LINES = 4  # lines of a staff of chant; other music has five
 MIN_LINES_ON_PAGE = 5  # pages with fewer lines read (plates, handwriting, blanks) are left alone
@@ -121,6 +123,8 @@ def _remove_decoration(page: Page, bilevel: np.ndarray, book_height: float, rout
     gray = cv2.imread(str(workspace.to_absolute(page.images.gray)), cv2.IMREAD_GRAYSCALE) if page.images.gray else None
     broad_strokes = _find_broad_strokes(bilevel, gray, line_height) if gray is not None else None
     ink = bilevel < 128
+    page = take_in_missed_letters(page, ink, line_height)
+    lines = [ln for r in page.regions if r.type in TEXT_REGIONS for ln in r.lines]
     words = [(w.box, w.text, w.confidence) for ln in lines for w in ln.words]
     shading = _find_shading(words, gray, line_height) if gray is not None else [False] * len(words)
 

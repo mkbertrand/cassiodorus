@@ -586,6 +586,31 @@ class PaleCapTest(unittest.TestCase):
         self.assertEqual(self._find_caps(110, has_broad_strokes=False), [])
 
 
+class MissedTitleLetterTest(unittest.TestCase):
+    def test_the_last_letter_of_a_title_is_no_ornament(self):
+        """The Missale's "PIUS EPISCOPUS" had its last S twice: as text, and as a picture beside it."""
+        img, words = _page()
+        for n in range(6):
+            cv2.rectangle(img, (200 + 60 * n, 600), (249 + 60 * n, 679), 0, -1)
+        lines = [Line(f"l{y}", Box(100, y, 700, 32), [Word(t, b, c) for b, t, c in words if b.y == y])
+                 for y in sorted({b.y for b, _, _ in words})]
+        lines += [Line(f"k{k}", Box(100, 700 + 40 * k, 110, 32), [Word("verba", Box(100, 700 + 40 * k, 110, 32), 0.9)])
+                  for k in range(3)]
+        title_box = Box(200, 600, 290, 80)  # of five of its letters
+        lines.append(Line("title", title_box, [Word("SCOPU", title_box, 0.9)]))
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("gray.png", "bilevel.png"):
+                cv2.imwrite(str(Path(tmp) / name), img)
+            page = Page(0, 900, 1200, 300.0, PageImages("gray.png", "gray.png", "bilevel.png"),
+                        regions=[Region("text", RegionType.TEXT, Box(100, 200, 700, 620), lines=lines)])
+            got, _, _ = decorate_page(page, LH, SimpleNamespace(read=lambda *_: None, candidates=lambda _: []),
+                                      Workspace(Path(tmp)))
+        title = next(line for r in got.regions for line in r.lines if line.id == "title")
+        self.assertEqual(title.box, Box(200, 600, 350, 80))
+        layer = next(r for r in got.regions if r.id.endswith("-decoration"))
+        self.assertLess(layer.box.bottom, 600)  # it holds the drop cap alone
+
+
 class SwallowedCapTest(unittest.TestCase):
     """A word beside a drop cap whose box, as it was read, reaches over the cap."""
 

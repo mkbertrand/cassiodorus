@@ -1,7 +1,7 @@
 # Stage 4: Printed decoration and drop caps
 
 Code: `special_blocks/ornaments.py`, `special_blocks/find_dividers.py`, `special_blocks/rule_measurement.py`, `special_blocks/page_decoration.py`,
-`special_blocks/find_initials.py`.
+`special_blocks/find_initials.py`, `special_blocks/title_letters.py`.
 
 Tesseract's layout sees only text. On a decorated page (a missal's frames, a chapter's initial) it
 reads a frame's edges as "|", "I" or "`", an ornament as a block it cannot read, and a drop cap as a
@@ -24,6 +24,11 @@ than 10 lines; pages with fewer than 5 are skipped):
   thickness, touches it over half its length, and does not go on past its end, where a frame's rounded corners begin.
 - **Blobs**: what remains, in connected pieces at least 1.7 line heights tall (or 4 wide), leaving
   out thin slivers along the rules and pieces mostly inside words read with confidence 0.6 or more.
+- **Letters that the reader left out**: Tesseract read "EPISCOPU" for a title's "EPISCOPUS", and the large "S", in no
+  word, passed for an ornament: it was shown as a picture beside the whole word, which the second reader had completed.
+  So a piece of ink beside a word in large capitals, as high as they are, level with them and no farther than 0.3 of their
+  height away, joins the word's box before decoration is looked for (`title_letters.py`). One word of the Missale, none
+  of the 52 dev books.
 - **Drop caps**: blobs of a letter's proportions, 1.7 to 9 line heights tall, with two or more rows
   of ink just right of them (found from the ink, since the first word is often lost), the first level
   with the cap's top, a line just above or below starting where the cap does, and no text to the left
