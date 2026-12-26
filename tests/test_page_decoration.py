@@ -812,8 +812,55 @@ class LowCapTest(unittest.TestCase):
         cv2.rectangle(img, (100, 207), (144, 266), 0, -1)
         ink = np.where(img < 128, 255, 0).astype(np.uint8)
         for ornaments, count in (([], 1), ([Box(60, 150, 120, 200)], 0)):
-            self.assertEqual(len(_find_low_caps(ink, np.zeros_like(ink), ornaments, LH, words, np.zeros_like(ink))),
+            self.assertEqual(len(_find_low_caps(ink, np.zeros_like(ink), [], ornaments, LH, words, np.zeros_like(ink))),
                              count)
+
+    def test_a_cap_after_a_number_under_an_ornaments_box_is_text(self):
+        """The box of a vine in a frame's corner reaches over the number and the initial beside it."""
+        img, words = self.draw_text(cap_x=135)
+        cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
+        self.add_number(img, words)
+        ink = np.where(img < 128, 255, 0).astype(np.uint8)
+        vine, cap = Box(20, 40, 200, 220), Box(135, 207, 45, 60)
+        for caps, ornaments, found in (([], [vine], [cap]), ([cap], [], []), ([cap], [vine], []), ([vine], [], []),
+                                       ([], [cap], [])):
+            self.assertEqual(_find_low_caps(ink, np.zeros_like(ink), caps, ornaments, LH, words, np.zeros_like(ink)),
+                             found)
+
+    def test_the_number_under_an_ornaments_box_is_no_part_of_it(self):
+        img, words = self.draw_text(cap_x=135)
+        cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
+        self.add_number(img, words)
+        vine = np.array([(30, 420), (60, 300), (30, 200), (70, 120), (160, 70), (240, 100), (300, 60), (340, 90)])
+        cv2.polylines(img, [vine.astype(np.int32)], False, 0, 14)
+        decoration = find_decoration(img, LH, words, [])
+        self.assertEqual(decoration.caps, [Box(135, 207, 45, 60)])
+        self.assertTrue(decoration.ornaments[0].x < 100 and decoration.ornaments[0].bottom > 266)
+        self.assertFalse(decoration.mask[213:232, 100:117].any())
+
+    def test_a_cap_after_a_number_need_not_reach_the_second_row(self):
+        for foot, is_found in ((250, True), (244, False)):
+            for is_numbered in (True, False):
+                img, words = self.draw_text(cap_x=135, second_row_y=262)
+                cv2.rectangle(img, (135, foot - 56), (179, foot - 1), 0, -1)
+                if is_numbered:
+                    self.add_number(img, words)
+                self.assertEqual(len(self.find_caps(img, words)), is_found and is_numbered, (foot, is_numbered))
+
+    def test_a_bowl_that_broke_off_the_stem_belongs_to_the_cap(self):
+        # 4 pixels away is the next letter
+        for bowl_x, cap in ((158, Box(135, 207, 53, 60)), (161, Box(135, 207, 22, 60))):
+            img, words = self.draw_text(cap_x=135)
+            cv2.rectangle(img, (135, 207), (156, 266), 0, -1)
+            cv2.rectangle(img, (bowl_x, 207), (bowl_x + 29, 236), 0, -1)
+            cv2.rectangle(img, (bowl_x, 215), (bowl_x + 15, 228), 255, -1)
+            self.add_number(img, words)
+            self.assertEqual(self.find_caps(img, words), [cap])
+        img, words = self.draw_text(cap_x=135)
+        cv2.rectangle(img, (135, 207), (179, 266), 0, -1)
+        cv2.rectangle(img, (181, 207), (200, 236), 0, -1)  # the letter right after a whole cap
+        self.add_number(img, words)
+        self.assertEqual(self.find_caps(img, words), [Box(135, 207, 45, 60)])
 
     def test_a_word_after_the_number_that_took_the_cap_in(self):
         img, words = self.draw_text(cap_x=135)

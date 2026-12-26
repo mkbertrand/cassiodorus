@@ -19,10 +19,12 @@ from cassiodorus.stages.emit.table_csv import write_tables
 from cassiodorus.stages.emit.latex_page import convert_book_to_latex
 from cassiodorus.stages.special_blocks.page_decoration import find_decoration
 from cassiodorus.stages.special_blocks.table_grid import (Grid, _add_missed_rows, _are_aligned, _check_figure_columns,
-                                                      _drop_frame_sides, _drop_slivers, _find_number_row_runs,
-                                                      _find_rows, _is_first_row_in_head, _join_crossed_columns,
-                                                      _join_dash_columns, _join_sparse_columns, assign_rows,
-                                                      drop_letter_stems, extract_print, find_tables)
+                                                          _complete_level_rules, _drop_frame_sides, _drop_slivers,
+                                                          _find_dividers_beside_tables, _find_number_row_runs,
+                                                          _find_rows, _is_first_row_in_head, _join_broken_rules,
+                                                          _join_crossed_columns, _join_dash_columns,
+                                                          _join_sparse_columns, assign_rows, drop_letter_stems,
+                                                          extract_print, find_tables)
 from cassiodorus.stages.special_blocks.rule_measurement import find_printed_rules
 from cassiodorus.stages.special_blocks.table_reading import (_cut_letters_between_rows, _drop_specks,
                                                          _drop_stops_before_number, _find_short_rules, _merge_hyphens,
@@ -456,6 +458,82 @@ class GridTest(unittest.TestCase):
             image[b.y:b.bottom, b.x:b.right] = 0
         grids = find_tables(image < 128, lines, [r.box for r in _rules(image, lines)], [], SIZE)
         self.assertEqual([(g.is_ruled, len(g.columns), len(g.rows)) for g in grids], [(True, 4, 5)])
+
+    def test_the_pieces_of_a_rule_that_a_faint_scan_broke_are_one(self):
+        image, lines = _draw(True)
+        for x in XS[1:-1]:
+            for y in range(375, 550, 30):
+                image[y:y + 24, x:x + 3] = 255
+        rules = []
+        for y in (300, 360, 620):
+            image[y:y + 4, 600:625] = 255
+            rules.append(Box(XS[0], y, 500, 4))  # what was found of it
+        grid, = find_tables(image < 128, lines, rules, [], SIZE)
+        self.assertEqual((len(grid.columns), len(grid.rows), grid.is_ruled), (4, 5, True))
+        self.assertTrue(abs(grid.box.right - XS[-1]) <= 5 and abs(grid.head - 362) <= 5, grid)
+
+    def test_two_tables_under_each_other_beside_a_rule_between_columns(self):
+        image, lines, rules = np.full((1300, 1300), 255, np.uint8), [], []
+        for top, uprights in ((100, (260, 460)), (700, (220, 400))):
+            for y in (top, top + 60, top + 320):
+                image[y:y + 4, 60:600] = 0
+                rules.append(Box(60, y, 540, 4))
+            for x in uprights:
+                image[top:top + 320, x:x + 3] = 0
+            for row in range(5):
+                for column, x in enumerate((60, *uprights)):
+                    lines.append(_write(image, _number(row, column), x + 30, top + 110 + 48 * row))
+        lines.append(_write(image, "SARAWAK MUSEUM", 200, 560))
+        image[60:1100, 640:643] = 0
+        lines += [_write(image, "running text here", 700, 100 + 50 * n) for n in range(20)]
+        grids = find_tables(image < 128, lines, rules, [], SIZE)
+        self.assertEqual([(g.is_ruled, len(g.columns), len(g.rows)) for g in grids], [(True, 3, 5)] * 2)
+
+    def test_the_stems_of_figures_under_each_other_are_no_broken_rule(self):
+        ink = np.zeros((600, 300), bool)
+        upper, lower, crumb = Box(100, 50, 3, 80), Box(101, 400, 3, 80), Box(100, 250, 3, 40)
+        for box in (upper, lower, crumb):
+            ink[box.y:box.bottom, box.x:box.right] = True
+        self.assertEqual(_join_broken_rules([lower, upper], ink, SIZE), [Box(100, 50, 4, 430)])
+        beside = ink.copy()
+        beside[200:240, 90:120] = True  # another figure
+        self.assertEqual(_join_broken_rules([lower, upper], beside, SIZE), [upper, lower])
+        ink[crumb.y:crumb.bottom] = False  # nothing leads from one to the other
+        self.assertEqual(_join_broken_rules([lower, upper], ink, SIZE), [upper, lower])
+
+    def test_a_broken_level_rule_goes_on_over_its_pieces(self):
+        ink = np.zeros((300, 1000), bool)
+        for x0, x1 in ((100, 400), (430, 510), (590, 700)):
+            ink[100:103, x0:x1] = True
+        upright = Box(415, 20, 3, 260)
+        ink[upright.y:upright.bottom, upright.x:upright.right] = True
+        rule = Box(100, 100, 300, 3)
+        self.assertEqual(_complete_level_rules([rule, upright], [upright], ink, [], SIZE),
+                         [Box(100, 100, 600, 3), upright])
+        self.assertEqual(_complete_level_rules([rule], [upright], ink, [550], SIZE), [rule])  # into the next column
+        for x in range(520, 580, 10):
+            ink[80:130, x:x + 4] = True  # the stems of a word
+        self.assertEqual(_complete_level_rules([rule], [upright], ink, [], SIZE), [Box(100, 100, 410, 3)])
+
+    def test_a_rule_past_two_tables_with_a_title_between_them_parts_the_pages_columns(self):
+        title = Line("l0", Box(120, 480, 300, 40), [Word("Observations", Box(120, 480, 300, 40), 0.9)])
+        upper, lower = [Box(200, 100, 3, 300), Box(350, 100, 3, 300)], [Box(150, 600, 3, 400), Box(280, 600, 3, 400)]
+        divider = Box(500, 80, 3, 940)
+        strokes = [*upper, *lower, divider]
+
+        def find(strokes: list[Box], lines: list[Line]) -> list[int]:
+            return _find_dividers_beside_tables(strokes, lines, SIZE)
+
+        self.assertEqual(find(strokes, [title]), [502])
+        turned = [replace(s, x=1000 - s.right) for s in strokes]  # the tables on the other side of it
+        mirrored_title = replace(title, box=replace(title.box, x=580))
+        self.assertEqual(find(turned, [mirrored_title]), [498])
+        self.assertEqual(find(strokes, []), [])
+        entries = [Word("30", Box(120, 480, 60, 40), 0.9), Word("88", Box(360, 480, 60, 40), 0.9)]
+        self.assertEqual(find(strokes, [replace(title, words=entries)]), [])  # a table's row
+        self.assertEqual(find([*strokes, Box(420, 100, 3, 900)], [title]), [])  # a rule through both: one table
+        one_table = [*upper, *(replace(s, y=600, h=400) for s in upper), divider]
+        self.assertEqual(find(one_table, [title]), [])  # the columns go on under a heading of its own
 
     def test_the_stems_of_letters_are_no_rules(self):
         lines = [Line(f"l{n}", Box(100, 100 + 40 * n, 90, 40), [Word("Maji", Box(100, 100 + 40 * n, 90, 40), 0.9)])

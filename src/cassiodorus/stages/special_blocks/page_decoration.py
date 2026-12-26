@@ -35,11 +35,14 @@ from cassiodorus.shared.model.ink_claims import MAX_SPECK_INK_SQUARE_LINE_HEIGHT
 from cassiodorus.shared.model.line_measures import measure_page_line_height
 from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .find_initials import Cap, make_cap_picture
+from .leaf_edges import part_leaf_edges
 from .ornaments import (MAX_CAP_HEIGHT_LINE_HEIGHTS, MAX_NUMBER_GAP_LINE_HEIGHTS, MIN_LOW_CAP_HEIGHT_LINE_HEIGHTS,
                         PARAGRAPH_NUMBER_PATTERN, Decoration, count_letters, find_decoration)
 from .rule_measurement import find_printed_rules
 from .title_letters import take_in_missed_letters
 
+# a word alone in its line shows where the text is when it has so many letters, read with this confidence
+MIN_CERTAIN_WORD_LETTERS, MIN_WORD_CONFIDENCE = 3, 0.8
 MAX_CHANT_STAFF_LINES = 4  # lines of a staff of chant; other music has five
 MIN_LINES_ON_PAGE = 5  # pages with fewer lines read (plates, handwriting, blanks) are left alone
 MIN_MISREAD_INK_SHARE = 0.6  # a word with this share of its ink in rules or ornaments is a misread of them
@@ -190,6 +193,12 @@ def _remove_decoration(page: Page, bilevel: np.ndarray, book_height: float, rout
         caps.append(Cap(page.index, cap, line_id, reads, cap.h / line_height,
                         make_cap_picture(decoration.mask[cap.y:cap.bottom, cap.x:cap.right] > 0),
                         _find_line_above(regions, cap, line_height)))
+    # only now: until here, what was read out of an edge goes like what was read out of decoration
+    decoration, edge_ink = part_leaf_edges(decoration, _list_text_boxes(regions), line_height)
+    if edge_ink.any():
+        path = workspace.make_page_folder(page.index) / "leaf_edges.png"
+        cv2.imwrite(str(path), np.where(edge_ink, 255, 0).astype(np.uint8), [cv2.IMWRITE_PNG_BILEVEL, 1])
+        page = replace(page, images=replace(page.images, dirt=workspace.to_relative(path)))
     pictures = _build_picture_regions(replace(page, regions=regions), decoration, workspace)
     if len(pictures) < len(decoration.pictures):
         decoration.pictures.clear()  # no image to cut them from: their ink stays in the layer
@@ -201,12 +210,20 @@ def _remove_decoration(page: Page, bilevel: np.ndarray, book_height: float, rout
         shown = layer[1] if layer is not None else np.zeros(ink.shape, bool)
         for picture in decoration.pictures:
             shown[picture.y:picture.bottom, picture.x:picture.right] = True
-        shown = shown | drawn_rules
+        shown = shown | drawn_rules | edge_ink
         # the layer may hold more than the decoration found, such as words between staves: no image twice
         regions = [r for r in regions if BESIDE_ID_TAG not in r.id or r.lines
                    or _find_letter_areas(ink & ~shown, r.box, line_height)]
         regions += [*pictures, *([layer[0]] if layer is not None else [])]
     return replace(page, regions=regions, rules=rules), caps, dropped_count
+
+
+def _list_text_boxes(regions: list[Region]) -> list[Box]:
+    """The boxes of the lines of text, without those that may be read out of dirt: a single word of a letter or two, or
+    a doubtful one."""
+    return [ln.box for r in regions if r.type in TEXT_REGIONS for ln in r.lines
+            if len(ln.words) > 1 or any(len(w.text) >= MIN_CERTAIN_WORD_LETTERS and w.confidence >= MIN_WORD_CONFIDENCE
+                                        for w in ln.words)]
 
 
 def _find_broad_strokes(bilevel: np.ndarray, gray: np.ndarray, line_height: float) -> np.ndarray | None:

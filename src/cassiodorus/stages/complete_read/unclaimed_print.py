@@ -183,11 +183,12 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
         else:
             page = replace(page, regions=[*page.regions, kept_image[0]])
     dirt = free & ~kept
+    outcome.images, outcome.dirt = int(np.count_nonzero(kept)), int(np.count_nonzero(dirt))
     if dirt.any():
+        dirt |= pieces.dirt  # stage 4 found the edges of leaves
         path = workspace.make_page_folder(page.index) / "dirt.png"
         cv2.imwrite(str(path), np.where(dirt[pieces.labels], 255, 0).astype(np.uint8), [cv2.IMWRITE_PNG_BILEVEL, 1])
         page = replace(page, images=replace(page.images, dirt=workspace.to_relative(path)))
-    outcome.images, outcome.dirt = int(np.count_nonzero(kept)), int(np.count_nonzero(dirt))
     return page, outcome
 
 

@@ -19,6 +19,7 @@ All sizes are in line heights of the page's text.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import cv2
@@ -34,6 +35,12 @@ MAX_STROKE_LEAN_RATIO = 0.015  # ...besides this share of its length, by which i
 MAX_STROKE_BREAK_LINE_HEIGHTS = 0.45  # breaks between its pieces, one a row, are this long at most
 # ...and it shows ink over this share of its length: the stems of figures under each other do not
 MIN_STROKE_INK_SHARE = 0.78
+# pieces of a rule that the scan broke: crumbs of it stand in this share of the rows between them...
+MIN_RULE_CRUMB_ROW_SHARE = 0.08
+RULE_SIDE_WIDTH_LINE_HEIGHTS = 0.25  # ...and so far to each side of it...
+# ...print stands in this share of them at most, or this high: a hair line that crosses it
+MAX_RULE_SIDE_PRINT_ROW_SHARE, MAX_CROSSING_LINE_HEIGHTS = 0.02, 0.15
+MAX_PLAIN_RULE_BREAK_LINE_HEIGHTS = 2.5  # a level rule may break off for so long, as where an upright one stands
 MAX_STROKE_OFFSET_LINE_HEIGHTS = 0.45  # strokes this near each other from side to side are one line, or a double one
 MAX_DOUBLE_STROKE_GAP_LINE_HEIGHTS = 0.25  # the two strokes of a double line are this far apart at most
 MAX_TABLE_COLUMN_WIDTH_SHARE = 0.2  # share of the page's width: columns wider than this are a page's, not a table's
@@ -121,11 +128,16 @@ def find_tables(ink: np.ndarray, lines: list[Line], rules: list[Box], pictures: 
     margin = 0.02 * ink.shape[1]
     strokes = [s for s in find_upright_strokes(ink, line_height)
                if not is_inside(s, pictures) and s.x > margin and s.right < ink.shape[1] - margin]
-    strokes = _drop_frame_sides(drop_letter_stems(strokes, lines), lines)
-    page_columns = _find_page_columns(lines, ink.shape[1], line_height)
-    cuts = [b for _, b in page_columns[:-1]]
+    strokes = _drop_frame_sides(_join_broken_rules(drop_letter_stems(strokes, lines), ink, line_height), lines)
+    cuts = [b for _, b in _find_page_columns(lines, ink.shape[1], line_height)[:-1]]
+    cuts += [x for x in _find_dividers_beside_tables(strokes, lines, line_height)
+             if all(abs(x - cut) > line_height for cut in cuts)]
+    cuts.sort()
+    page_columns = list(zip([0, *cuts], [*cuts, ink.shape[1]]))
     strokes = [s for s in strokes if not any(abs(s.x + s.w / 2 - cut) <= line_height
                                              for cut in cuts)]  # the columns' dividers
+    if len(strokes) >= MIN_UPRIGHT_LINES:
+        rules = _complete_level_rules(rules, strokes, ink, cuts, line_height)
     crossing_rules = [r for r in rules if any(r.x + line_height < cut < r.right - line_height for cut in cuts)]
     grids, drawings = [], []
     for left, right in page_columns:
@@ -255,6 +267,62 @@ def extract_print(ink: np.ndarray, area: Box, strokes: list[Box], rules: list[Bo
     return labels, pieces, is_entry, is_dot & ~is_entry
 
 
+def _complete_level_rules(rules: list[Box], strokes: list[Box], ink: np.ndarray, page_cuts: list[int],
+                          line_height: float) -> list[Box]:
+    """The rules, each level one with the pieces in line with it that a faint scan broke off; upright strokes may cross
+    it. None goes on from one of the page's columns to the next."""
+    def turn(b: Box) -> Box:
+        return Box(b.y, b.x, b.h, b.w)
+
+    ink = ink.copy()
+    for stroke in strokes:
+        ink[stroke.y:stroke.bottom, max(stroke.x - 1, 0):stroke.right + 1] = False
+    level_rules = [r for r in rules if r.w > r.h]
+    pieces = [turn(r) for r in level_rules] + find_upright_strokes(ink.T, line_height)
+    whole_rules = [turn(b) for b in _join_broken_rules(pieces, ink.T, line_height, MAX_PLAIN_RULE_BREAK_LINE_HEIGHTS)]
+    completed_rules = []
+    for rule in rules:
+        longer = [w for w in whole_rules if rule.w > rule.h and w.x <= rule.x and w.right >= rule.right
+                  and w.y <= rule.y and w.bottom >= rule.bottom
+                  and not any(w.x < cut < w.right and not rule.x < cut < rule.right for cut in page_cuts)]
+        completed_rules.append(longer[0] if longer else rule)
+    return completed_rules
+
+
+def _join_broken_rules(strokes: list[Box], ink: np.ndarray, line_height: float,
+                       max_plain_break_line_heights: float = 0.0) -> list[Box]:
+    """The strokes, with the pieces of a rule that a faint scan broke made one: crumbs of it lead from each to the next,
+    or they are no farther apart than the plain break, and nothing else is printed there. Between the stems of figures
+    under each other stand other figures."""
+    side_width = max(round(RULE_SIDE_WIDTH_LINE_HEIGHTS * line_height), 2)
+
+    def is_same_rule(upper: Box, lower: Box) -> bool:
+        left, right = max(min(upper.x, lower.x) - 1, 0), max(upper.right, lower.right) + 1
+        between = ink[upper.bottom:lower.y]
+        if not len(between):  # two strokes beside each other are a double rule, or a rule and something else
+            return min(upper.right, lower.right) >= max(upper.x, lower.x)
+        crumb_rows = between[:, left:right].any(axis=1)
+        side_rows = (between[:, max(left - side_width, 0):left].any(axis=1)
+                     | between[:, right:right + side_width].any(axis=1))
+        is_led = (crumb_rows.mean() >= MIN_RULE_CRUMB_ROW_SHARE
+                  or len(between) <= max_plain_break_line_heights * line_height)
+        return is_led and side_rows.sum() <= max(MAX_RULE_SIDE_PRINT_ROW_SHARE * len(between),
+                                                 MAX_CROSSING_LINE_HEIGHTS * line_height)
+
+    joined_strokes: list[Box] = []
+    for upright_line in _group_upright_lines(strokes, line_height):
+        rule_pieces: list[Box] = []
+        for stroke in sorted(upright_line, key=lambda b: b.y):
+            upper_idx = next((idx for idx in reversed(range(len(rule_pieces)))
+                              if is_same_rule(rule_pieces[idx], stroke)), None)
+            if upper_idx is None:
+                rule_pieces.append(stroke)
+            else:
+                rule_pieces[upper_idx] = find_enclosing_box([rule_pieces[upper_idx], stroke])
+        joined_strokes += rule_pieces
+    return joined_strokes
+
+
 def _drop_frame_sides(strokes: list[Box], lines: list[Line]) -> list[Box]:
     """The strokes without the sides of a frame around the page: all of the page's text is on one side of them, and
     they run along nearly all of it."""
@@ -294,6 +362,35 @@ def _find_page_columns(lines: list[Line], page_width: int, line_height: float) -
         if beside_count >= MIN_SIDE_BY_SIDE_PROSE_LINES:
             cuts.append(cut)
     return list(zip([0, *cuts], [*cuts, page_width]))
+
+
+def _find_dividers_beside_tables(strokes: list[Box], lines: list[Line], line_height: float) -> list[int]:
+    """Where a rule between the page's columns stands that runs past two tables under each other, with a title between
+    them. As a stroke of both it would make them one."""
+    titles = [ln.box for ln in lines if len(_split_into_entries(ln.words, line_height)) == 1]
+
+    def parts_tables(stroke: Box, is_beside: Callable[[Box], bool]) -> bool:
+        table_strokes = [s for s in strokes if is_beside(s) and _are_side_by_side(s, stroke)]
+        return any(_is_title_between_tables(title, table_strokes, line_height) for title in titles
+                   if is_beside(title) and stroke.y < title.y and title.bottom < stroke.bottom)
+
+    return [round(stroke.x + stroke.w / 2) for stroke in strokes
+            if parts_tables(stroke, lambda box: box.right < stroke.x)
+            or parts_tables(stroke, lambda box: box.x > stroke.right)]
+
+
+def _is_title_between_tables(title: Box, strokes: list[Box], line_height: float) -> bool:
+    """Whether upright lines of one table end above the title and those of another, most of them not in line with them,
+    begin below it; it stands over or under some."""
+    above = [s for s in strokes if s.bottom <= title.y + title.h / 2]
+    below = [s for s in strokes if s.y >= title.y + title.h / 2]
+    if len(above) + len(below) < len(strokes) or not any(title.x < s.x < title.right for s in strokes):
+        return False
+    upper_xs, lower_xs = ([np.mean([s.x + s.w / 2 for s in group]) for group in _group_upright_lines(part, line_height)]
+                          for part in (above, below))
+    in_line_count = sum(any(abs(x - upper_x) <= MAX_STROKE_OFFSET_LINE_HEIGHTS * line_height for upper_x in upper_xs)
+                        for x in lower_xs)
+    return min(len(upper_xs), len(lower_xs)) >= MIN_UPRIGHT_LINES and in_line_count <= len(lower_xs) / 2
 
 
 def _find_ruled_areas(strokes: list[Box], rules: list[Box], page_width: int,
