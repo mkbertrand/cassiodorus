@@ -14,9 +14,9 @@ letters agree about where they stand, so the font itself tells what is right:
 - flat ends are levelled, and their small bumps pressed flat;
 - an accented lowercase letter is the plain letter with an accent (share_bodies).
 
-Some typefaces were never even: cut by hand, or drawn to look so. Their best printed letters tell (measure_regularity):
-where most of these end off the levels, no letter is set on them, and where their stems lean to one side or the other,
-none is set upright.
+Some typefaces were never even, but drawn to look uneven. Their best printed letters tell (measure_regularity): where
+those of one kind end at quite different heights, no letter is set on a level, and where their stems lean to one side
+or the other, none is set upright. Slight unevenness cannot be told from that of a scan, and is evened out.
 
 Only small faults are mended. An end farther from its kind's levels than MAX_SNAP_DISTANCE_UPM is the letter's design
 and stays, and so do marks and stops, which share no level. On 16 published fonts the median letter moves by 0 to 5
@@ -26,6 +26,7 @@ units of a thousand.
 from __future__ import annotations
 
 import unicodedata
+from collections import defaultdict
 from dataclasses import dataclass
 
 import numpy as np
@@ -41,11 +42,11 @@ MIN_STEM_LENGTH_UPM = 250.0  # ...and the length of such edges that tells how a 
 MAX_CORRECTED_LEAN_DEG = 3.0  # degrees a letter is set upright by at most
 MAX_UPRIGHT_LEAN_DEG = 2.0  # degrees: a font that leans less is meant to stand upright
 MIN_PRINTS_TO_BE_SURE = 10  # prints of a letter from which it tells whether its typeface is even...
-MIN_SURE_LETTERS = 5  # ...and how many of these letters it takes: with fewer it is taken to be
-# how far these letters end off the levels, and lean off upright, in the middle one of them. On 9 even typefaces,
-# printed worn or few times, up to 3.8 units and 0.6 degrees; IM Fell and Comic Neue 6 to 11 units, Punk Nova 25 and
-# 0.95 degrees or more
-MAX_LEVEL_SCATTER_UPM, MAX_LEAN_SCATTER_DEG = 5.0, 0.7
+MIN_SURE_MEASURES = 10  # ...and how many ends or stems of these letters it takes: with fewer it is taken to be
+# how far the ends of these letters lie from the middle one of their kind, and how far their stems lean, in the middle
+# one of them all. In the 70 dev books, all of even type, up to 9.5 units (in the middle 4) and 0.54 degrees; the
+# dancing letters of Punk Nova 17 units or more, and 1.5 degrees
+MAX_LEVEL_SCATTER_UPM, MAX_LEAN_SCATTER_DEG = 12.0, 0.7
 # how near a letter's end, and how steep in degrees, the edges are that make its end
 MAX_END_DISTANCE_UPM, MAX_END_SLOPE_DEG = 32.0, 60.0
 # degrees off the level that a flat end runs at most, and within which its edges agree...
@@ -126,11 +127,16 @@ def measure_regularity(letters: dict[str, Contours], print_counts: dict[str, int
     font = _measure_font(letters)
     sure_keys = [k for k in font.polylines if print_counts.get(k, 0) >= MIN_PRINTS_TO_BE_SURE]
     leans = [abs(font.leans[k]) for k in sure_keys if font.leans[k] is not None]
-    level_distances = [min((abs(level - font.ends[k][side].y) for level in _list_levels(font, k, side)),
-                           default=np.inf) for k in sure_keys for side in (0, 1)]
-    is_even = len(leans) < MIN_SURE_LETTERS or np.median(leans) <= MAX_LEAN_SCATTER_DEG
-    return Regularity(font.is_upright and bool(is_even),
-                      len(sure_keys) < MIN_SURE_LETTERS or bool(np.median(level_distances) <= MAX_LEVEL_SCATTER_UPM))
+    heights_by_kind = defaultdict(list)
+    for key in sure_keys:
+        for side, kind in enumerate(_find_end_kinds(font.plain_letters[key])):
+            if kind:
+                heights_by_kind[side, kind, font.ends[key][side].flat].append(font.ends[key][side].y)
+    distances = [abs(y - np.median(ys)) for ys in heights_by_kind.values() if len(ys) >= MIN_LETTERS_FOR_LEVEL
+                 for y in ys]
+    return Regularity(
+        font.is_upright and (len(leans) < MIN_SURE_MEASURES or bool(np.median(leans) <= MAX_LEAN_SCATTER_DEG)),
+        len(distances) < MIN_SURE_MEASURES or bool(np.median(distances) <= MAX_LEVEL_SCATTER_UPM))
 
 
 def even_out_letters(letters: dict[str, Contours], typeface: Regularity = Regularity()) -> dict[str, Contours]:

@@ -64,14 +64,18 @@ tidy these. Two questions tell design from fault:
 - **Do the letter's prints agree?** Wear, ink and the scan differ from print to print, but the design is in all of them.
   A bump in an outline stays where it is larger than what the letter's prints leave uncertain there, and goes where it
   is not. This is asked at every point of every outline, in every font.
-- **Are the best printed letters even?** In an even typeface the letters with ten prints or more end on common levels
-  and stand upright. Where the middle one of their ends is more than 5 units off the levels, rules 1 to 3 are not
-  applied to the font; where the middle one of their stems leans more than 0.7°, rule 4 is not. In either case straight
-  strokes are drawn straight, but keep their own angle. With fewer than five such letters, the font is taken to be even.
+- **Are the best printed letters even?** In an even typeface the letters with ten prints or more end at the same heights
+  as others of their kind, and stand upright. Where the middle one of their ends is more than 12 units off, rules 1 to 3
+  are not applied to the font; where the middle one of their stems leans more than 0.7°, rule 4 is not. In either case
+  straight strokes are drawn straight, but keep their own angle. With fewer than ten such ends or stems, the font is
+  taken to be even.
 
-On simulated books IM Fell, Comic Neue and Punk Nova were told from nine even typefaces. Almendra, which is less uneven,
-passed for even in one of its two prints. With both questions 88 letters of IM Fell came closer to the true ones and 9
-farther; with the first alone, 53 and 28.
+The second question only finds typefaces that are plainly uneven, such as Punk Nova, whose letters dance by 17 units and
+more. In real books of ordinary type the middle letter is off by 4 units, and by 9.5 at most, from the metal and the
+scan. IM Fell and Comic Neue, a typeface like Comic Sans, are off by no more than that. So they are taken to be even,
+and rules 1 to 5 take some of their design away: on simulated books their letters match 89% of the true ones' shape, and
+92% and 91% where they are not set on levels. A limit of 5 units told these two as well, but it also took the ordinary
+type of real books for uneven, whose letters then stood at uneven heights.
 
 ### When a letter does not fit
 
@@ -172,7 +176,8 @@ wrong is mended in the font. In force:
 
 ## Known faults
 
-- A typeface that is uneven by design loses that (see IM Fell above).
+- A typeface that is slightly uneven by design loses some of that (IM Fell, Comic Neue; see "Is it the design, or our
+  drawing?").
 - Bold is sometimes merged into the regular face: the headwords in Pataky's dictionary, a heading in Krafft.
 - An initial that touches a word's box can be lost before it reaches the font builder.
 - A heading's capitals often have few prints, so their fonts are the roughest.

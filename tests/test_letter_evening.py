@@ -93,12 +93,15 @@ class RegularityTest(unittest.TestCase):
         self.assertEqual(self.measure(good_type()), Regularity(is_upright=True, is_level=True))
 
     def test_small_faults_do_not_make_a_typeface_uneven(self):
-        self.assertEqual(self.measure(move_letters(lean_letters(good_type(), 0.4), 4)), Regularity(True, True))
+        """In a real book the middle end is 4 units off the others of its kind, and 9.5 at most; here it is 7."""
+        self.assertEqual(self.measure(move_letters(lean_letters(good_type(), 0.4), 12)), Regularity(True, True))
+
+    def test_round_letters_that_reach_far_over_the_flat_ones_are_even(self):
+        letters = {k: serifed(0, SHORT) for k in "mnrxz"} | {k: ring(-30, SHORT + 30) for k in "aceos"}
+        self.assertEqual(self.measure(letters), Regularity(True, True))
 
     def test_letters_that_dance_are_meant_to(self):
-        for distance in (15, 40):  # around levels that can still be told, and with none left
-            self.assertEqual(self.measure(move_letters(good_type(), distance)),
-                             Regularity(is_upright=True, is_level=False))
+        self.assertEqual(self.measure(move_letters(good_type(), 25)), Regularity(is_upright=True, is_level=False))
 
     def test_stems_that_lean_both_ways_are_meant_to(self):
         self.assertEqual(self.measure(lean_letters(good_type(), 1.5)), Regularity(is_upright=False, is_level=True))
@@ -106,8 +109,15 @@ class RegularityTest(unittest.TestCase):
     def test_letters_with_few_prints_do_not_tell(self):
         uneven = move_letters(lean_letters(good_type(), 1.5), 40)
         self.assertEqual(self.measure(uneven, print_count=9), Regularity(True, True))
-        few_sure = dict.fromkeys(uneven, 1) | dict.fromkeys("HIKL", 40)
-        self.assertEqual(measure_regularity(uneven, few_sure), Regularity(True, True))
+        for sure_letters in ("HIKL", "HI"):
+            few_sure = dict.fromkeys(uneven, 1) | dict.fromkeys(sure_letters, 40)
+            self.assertEqual(measure_regularity(uneven, few_sure), Regularity(True, True))
+
+    def test_the_stems_of_a_few_letters_do_not_tell(self):
+        """Bold headings of two dev books, with 7 and 9 such letters, leaned by 1 degree in the middle."""
+        leaning = lean_letters(good_type(), 1.5)
+        few_sure = dict.fromkeys(leaning, 1) | dict.fromkeys("HIKLMN", 40)
+        self.assertEqual(measure_regularity(leaning, few_sure), Regularity(True, True))
 
     def test_faults_of_letters_with_few_prints_do_not_count(self):
         letters = good_type()
@@ -123,7 +133,7 @@ class RegularityTest(unittest.TestCase):
         self.assertFalse(self.measure(letters).is_upright)
 
     def test_the_font_builder_goes_by_it(self):
-        dancing = move_letters(good_type(), 15)
+        dancing = move_letters(good_type(), 25)
         for print_count, is_kept in ((40, True), (3, False)):  # three prints of each letter do not tell
             shapes = {k: _Shape(k, np.zeros((1, 1), np.float32), print_count, (0, 1), contours=contours)
                       for k, contours in dancing.items()}
@@ -132,7 +142,7 @@ class RegularityTest(unittest.TestCase):
             self.assertEqual(moved < 0.01, is_kept)
 
     def test_the_font_builder_straightens_strokes_but_sets_only_an_even_typefaces_upright(self):
-        for letters, is_even in ((good_type(), True), (move_letters(good_type(), 15), False),
+        for letters, is_even in ((good_type(), True), (move_letters(good_type(), 25), False),
                                  (lean_letters(good_type(), 1.5), False)):
             shapes = {k: _Shape(k, np.zeros((1, 1), np.float32), 40, (0, 1), contours=contours)
                       for k, contours in letters.items()}
@@ -140,8 +150,10 @@ class RegularityTest(unittest.TestCase):
                 _even_out_shapes(shapes)
             self.assertEqual(straighten.call_args.args[1], is_even)
 
-    def test_no_letters(self):
+    def test_letters_that_nothing_can_be_told_from(self):
         self.assertEqual(measure_regularity({}, {}), Regularity(True, True))
+        one_of_each_kind = {k: v for k, v in good_type().items() if k in "Hnh1,"}
+        self.assertEqual(self.measure(one_of_each_kind), Regularity(True, True))
 
 
 class EvenTest(unittest.TestCase):

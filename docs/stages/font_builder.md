@@ -104,19 +104,21 @@ One font per style, from every glyph the readers and the clusterer labelled with
    In an upright font nearly upright runs are set upright, and nearly level ones level, among them flat ends from 48
    units on. A line ends in the corner beside it, or where the traced outline meets it. Curves and the brackets of
    serifs stay as they were traced.
-   A typeface that is uneven by design is left so. `measure_regularity` looks at the letters with ten prints or more: how
-   far they end off the levels, and how far their stems lean, in the middle one of them. Nine even typefaces, printed
-   worn or few times, measure up to 3.8 units and 0.6°; IM Fell and Comic Neue 6 to 11 units, Punk Nova 25 or more and at
-   least 0.95°. From 5 units on no letter is set on a level, from 0.7° on none is set upright. Straight strokes are
-   drawn straight there too, but at the angle they have.
+   A typeface that is plainly uneven by design is left so. `measure_regularity` looks at the letters with ten prints or more: how
+   far they end from the middle one of their kind, and how far their stems lean, in the middle one of them all. From 12
+   units on no letter is set on a level, from 0.7° on none is set upright. Straight strokes are drawn straight there too,
+   but at the angle they have. The limits come from real books: 83 fonts of the 70 dev books, all of ordinary type,
+   measure up to 9.5 units, and those with ten stems or more up to 0.54°. Punk Nova measures 17 units or more. Simulated
+   books are cleaner (even typefaces up to 2.2 units), and a limit taken from them alone, 5 units, called the type of
+   real books uneven. IM Fell and Comic Neue, at up to 4.1 units, cannot be told from even type in this way.
    Before all this, each outline is smoothed as it is traced (`stages/font_loop/outline_smoothing.py`), as far as the
    prints do not vouch for it. Every point of it is set on a cubic fitted to 240 units of the outline around it, corners of
    more than 38° being kept. What that takes away is given back where it is larger than the edge's standard error, which
    comes from how much the prints differ there and how steep the edge of their average is. A letter with few prints cannot
    tell how much they differ; the font's usual difference counts for it as much as four prints.
-   Together, on simulated books in a worn print and in one with few prints of each letter, this took 863 letters of
-   twelve typefaces closer to the true ones and 172 farther: of the uneven ones IM Fell 88 and 9, Comic Neue 91 and 8,
-   Punk Nova 63 and 21; of the even ones Old Standard 64 and 20, its italic 75 and 4, Libre Caslon 66 and 14. In three
+   Together, on simulated books in a worn print and in one with few prints of each letter, this took 799 letters of
+   twelve typefaces closer to the true ones and 225 farther: of the uneven ones IM Fell 56 and 29, Comic Neue 72 and 17,
+   Punk Nova 61 and 25; of the even ones Old Standard 65 and 20, its italic 74 and 8, Libre Caslon 64 and 14. In three
    blackletter faces, which are only smoothed, it was 136 and 48.
 4. **Space.** Every word gives one equation: its measured ink width equals the sum of its letters'
    ink widths plus their side bearings between them. Least squares (with a pull toward equal bearings
