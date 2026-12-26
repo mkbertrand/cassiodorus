@@ -50,10 +50,8 @@ def fit_letter_boxes(book: Book, workspace: Workspace) -> int:
     return fitted_count
 
 
-def find_letter_boxes(ink: np.ndarray, word: Word,
-                      min_height_share: float = MIN_PIECE_HEIGHT_SHARE) -> list[Box] | None:
-    """The box of each letter and figure of a word on a page's ink, or None where its pieces do not tell.
-    min_height_share: height of a letter's piece, as a share of the word's highest."""
+def find_letter_boxes(ink: np.ndarray, word: Word) -> list[Box] | None:
+    """The box of each letter and figure of a word on a page's ink, or None where its pieces do not tell."""
     letters, left, top = _select_letters(word), max(word.box.x, 0), max(word.box.y, 0)
     crop = ink[top:word.box.bottom, left:word.box.right]
     if len(letters) < 2 or not crop.size:
@@ -61,7 +59,7 @@ def find_letter_boxes(ink: np.ndarray, word: Word,
     _, _, stats, _ = cv2.connectedComponentsWithStats(crop.astype(np.uint8), connectivity=8)
     pieces = [Box(*(int(v) for v in row[:4])) for row in stats[1:] if row[cv2.CC_STAT_AREA] >= MIN_PIECE_PIXELS]
     highest = max((piece.h for piece in pieces), default=0)
-    standing = [piece for piece in pieces if piece.h >= min_height_share * highest]
+    standing = [piece for piece in pieces if piece.h >= MIN_PIECE_HEIGHT_SHARE * highest]
     if len(standing) != len(letters):
         return None
     middle_row = float(np.median([piece.y + piece.h / 2 for piece in standing]))
@@ -69,7 +67,7 @@ def find_letter_boxes(ink: np.ndarray, word: Word,
         return None
     boxes = []
     for piece in sorted(standing, key=lambda piece: piece.x):
-        marks = [mark for mark in pieces if mark.h < min_height_share * highest and mark.bottom <= piece.y
+        marks = [mark for mark in pieces if mark.h < MIN_PIECE_HEIGHT_SHARE * highest and mark.bottom <= piece.y
                  and piece.x <= mark.x + mark.w / 2 <= piece.right]
         y = min([piece.y, *(mark.y for mark in marks)])
         boxes.append(Box(left + piece.x, top + y, piece.w, piece.bottom - y))

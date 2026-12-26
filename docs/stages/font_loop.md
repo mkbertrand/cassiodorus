@@ -54,27 +54,31 @@ height that a book has only a few lines of is no size of the book, but it is one
 from the nearest size (`TextStyle.kin`).
 
 A line is a heading in capitals if at most a tenth of its letters are small ("... PONTIFICIO ASSISTENS etc. etc.").
-Headings in capitals are sorted into founts by the height and then the width of their capitals, against the same
-letters in the text: `c0`, `c1` and so on, each with its own font from 60 capitals up. The Missale has nine, among them a
-narrow and a wide one of the same height. A heading in the text's own capitals keeps the text's font. A fount's font
-is built from its own letters alone, however few: the text's are of another design and mostly heavier, and where they
-stood in for rare ones, single letters of a heading looked bold.
+Headings in capitals are sorted by the typeface they are printed in (`stages/font_loop/heading_designs.py`), whatever
+their number: a title page has nearly every line in a type of its own, the Missale's fourteen in seventeen lines. Each
+gets a font of its own from 5 capitals up: `c0`, `c1` and so on, that of the most capitals first. It is built from its
+own letters alone: the text's are of another design and mostly heavier, and where they stood in for rare ones, single
+letters of a heading looked bold.
 
-Headings of one height and width may still be of different typefaces, so each such fount is parted by the look of its
-letters (`stages/font_loop/heading_designs.py`). The Missale's headings of 95 pixels are of four: a plain one ("PAPA"), an
-ornamented one with drawings inside its strokes ("PROPRIUM"), a narrow and a heavy one ("MISSARUM"). Made into one
-font, they gave "MISSARUM" plain letters with an ornamented I among them, and "PROPRIUM" a plain U. The capitals that two headings share are held against each other, each scaled to one height: their
-correlation, and the length of their outlines, which tells ornament even in worn print. How alike two headings of one
-typeface are depends on the print (0.98 in the Missale, 0.8 to 0.9 in worn books), so the bar comes from the fount's own
-headings, each against the one most like it on another page. (Some scans store one picture of a letter for a whole page.)
-A typeface with too few capitals for a font stays with the one most like it. The Missale's 13 founts become 22; in the
-52 dev books none is parted.
+The capitals that two headings share are held against each other, each scaled to one height: their correlation, and the
+length of their outlines, which tells ornament even in worn print. Two headings of one typeface have a correlation of
+0.97 to 0.99 in the Missale, two of different ones 0.95 at most, mostly less than 0.9. In worn or coarse scans those of
+one typeface have 0.8 to 0.9, so the bar comes from the book's own headings, each against the one most like it on
+another page. (Some scans store one picture of a letter for a whole page.) The capitals of the text, in each of its
+sizes, are held against the headings in the same way, and a heading like them is set in the text's font. A heading of
+fewer than 12 capitals that is not quite like any other joins the one most like it: it may be worn, or badly cut.
 
-A title may be the
-only line in its type. Where its capitals are 60 pixels high or more, one print shows a letter well, so 8 capitals are
-enough for a font: "MISSALE ROMANUM", "LEONI DECIMO TERTIO". Until then
-such lines had letters of the text, or of print a quarter as high, scaled up. Each keeps its own measured height, since
-two titles 5% apart are two sizes of type. When a heading's lines are placed, only
+For this the letters are cut out by the pieces of their ink. The reader's boxes do not do: where letters touch, "DIE" had
+boxes of ")I", "IE" and half an "E", and passed for a typeface of its own. The pieces are matched with the letters such
+that each is about as wide as its letters usually are: a piece may hold several letters, and a letter may be in up to
+three pieces.
+
+Until then headings were sorted by height and width, with 60 capitals to a font, and typefaces with fewer were put with
+the one most like them. So "NOVIS INTERIM ET AB S. APOSTOLICA" on the title page was set in letters half thin, half
+heavy. The Missale's 1,248 headings now have 34 founts instead of 22; 13 of the 52 dev books have more than one.
+
+Headings of one typeface that measure within 6% of each other have one height; from 60 pixels up each keeps its own,
+since two titles 5% apart are two sizes of type. When a heading's lines are placed, only
 type of up to 2.5 times its size, or as much smaller, is tried for it.
 
 Before the first pass, **words are cut between their letters** (`stages/font_loop/letter_pieces.py`). In good print most

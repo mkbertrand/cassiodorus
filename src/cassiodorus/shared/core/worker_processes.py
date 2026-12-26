@@ -5,7 +5,7 @@ from __future__ import annotations
 import multiprocessing
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import Executor, ProcessPoolExecutor
 from itertools import islice
 
 import cv2
@@ -15,7 +15,7 @@ from .network_guard import block_network
 _network_guard = None  # keeps a worker's network guard on for as long as the worker lives
 
 
-def run_in_order(pool: ProcessPoolExecutor, work: Callable, jobs: Iterable, jobs_ahead: int) -> Iterator:
+def run_in_order(pool: Executor, work: Callable, jobs: Iterable, jobs_ahead: int) -> Iterator:
     """work(job) for each job, in order. Jobs are made as they are needed, `jobs_ahead` at a time: the pool's own
     map makes them all first, which for a whole book is a second copy of what its pages hold."""
     jobs = iter(jobs)

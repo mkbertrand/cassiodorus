@@ -35,9 +35,9 @@ from cassiodorus.shared.model import TEXT_REGIONS, Book, Box, Font, Line, TextSt
 from .loop_control import LabelPolicy, LabelChanges
 from .average_shapes import _measure_line_xheights
 from .bold_words import find_bold_words, has_bold_face
-from .heading_designs import split_founts_by_design
+from .heading_designs import sort_headings
 from .letter_boxes import fit_letter_boxes
-from .type_sizes import set_capitals, set_sizes
+from .type_sizes import measure_headings, set_sizes
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +68,10 @@ class SlantStyles:
             return LabelChanges(self.styles, 0, [])
         log.info("font loop: %d words of short lines measured on their ink", fit_letter_boxes(book, workspace))
         sizes, size_by_line = set_sizes(book)
-        fount_by_line = split_founts_by_design(book, workspace, set_capitals(book, sizes, size_by_line))
+        headings = sort_headings(book, workspace, measure_headings(book, size_by_line), sizes, size_by_line,
+                                 self.workers)
+        fount_by_line = headings.fount_by_line
+        size_by_line |= headings.size_by_line
         log.info("font loop: type of %s pixels, %d founts of capitals for headings",
                  ", ".join(f"{s.height:.1f}" for s in sizes) or "unknown", len(set(fount_by_line.values())))
         slants, weights = _measure_words(book, workspace, self.workers)
@@ -87,8 +90,10 @@ class SlantStyles:
         italic = _add_words_between(book, slanting, slants) - set(fount_by_word)
         lines_by_page = [[line for region in page.regions if region.type in TEXT_REGIONS for line in region.lines]
                          for page in book.pages]
-        bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in fount_by_word},
-                               size_by_word, policy.min_support) - set(fount_by_word) - italic
+        # a heading that looks like the capitals of the text, or like none, is not bold
+        sorted_words = {id(word) for line, word in words if id(line) in headings.size_by_line} | set(fount_by_word)
+        bold = find_bold_words(lines_by_page, {i: w for i, w in weights.items() if i not in sorted_words},
+                               size_by_word, policy.min_support) - sorted_words - italic
         has_italic = len(italic) >= policy.min_support
         has_bold = has_bold_face([line for lines in lines_by_page for line in lines], bold, len(weights),
                                  policy.min_support)

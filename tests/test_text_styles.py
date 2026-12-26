@@ -9,6 +9,7 @@ import numpy as np
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Book, Box, Line, Page, PageImages, Region, RegionType, Word
 from cassiodorus.stages.font_loop import bold_words, text_styles
+from cassiodorus.stages.font_loop.heading_designs import HeadingTypes
 from cassiodorus.stages.font_loop.loop_control import LabelPolicy
 from cassiodorus.stages.font_loop.text_styles import measure_word_slant, measure_word_stroke
 
@@ -124,11 +125,25 @@ class SlantStylesTest(unittest.TestCase):
         lines = [Line(f"l{n}", Box(0, 50 * n, 640, 40), [Word("DEUS", Box(0, 50 * n, 160, 40))]) for n in range(3)]
         book = Book("b", "", "", pages=[Page(0, 640, 150, 300.0, PageImages("m.png"), regions=[
             Region("r", RegionType.TEXT, Box(0, 0, 640, 150), lines=lines)])])
-        founts = {id(lines[1]): 0, id(lines[2]): 1}
-        with patch.object(text_styles, "set_capitals", return_value=founts), tempfile.TemporaryDirectory() as folder:
+        types = HeadingTypes({id(lines[1]): 0, id(lines[2]): 1}, {})
+        with patch.object(text_styles, "sort_headings", return_value=types), tempfile.TemporaryDirectory() as folder:
             labels = text_styles.SlantStyles().assign(book, [], LabelPolicy(0.02, 2), Workspace(Path(folder)))
         self.assertEqual({s.id: s.kin for s in labels.styles}, {"s0": [], "c0": [], "c1": []})
         self.assertEqual([line.words[0].style_id for line in lines], ["s0", "c0", "c1"])
+
+    def test_a_heading_in_the_type_of_the_text_is_not_bold(self):
+        plain = "/nunc dum tantum" * 6
+
+        def sort_first_line(book: Book, *_) -> HeadingTypes:
+            return HeadingTypes({}, {id(book.pages[0].regions[0].lines[0]): 0})
+
+        for sort_headings, style in ((sort_first_line, "s0"), (lambda *_: HeadingTypes({}, {}), "s2")):
+            with (patch.object(bold_words, "MIN_BOLD_WORDS_SHARE", 0.9),
+                  patch.object(bold_words, "MIN_WORDS_OF_BOLD_LINES", 2),
+                  patch.object(text_styles, "_measure_line_xheights", _get_equal_xheights),
+                  patch.object(text_styles, "sort_headings", sort_headings)):
+                self.assertEqual(self.assign_styles("Statio Petrum/magna cum" + plain, "", "Statio Petrum magna cum"),
+                                 [style] * 2 + ["s2"] * 2 + ["s0"] * 18)
 
 
 if __name__ == "__main__":
