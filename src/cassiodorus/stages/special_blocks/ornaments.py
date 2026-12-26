@@ -180,9 +180,10 @@ def find_decoration(bilevel: np.ndarray, line_height: float, words: list[tuple[B
         caps += _find_broken_caps(other_ink, broad_strokes, caps + ornaments, line_height, words, text_mask, rule_mask)
     whole_ink = other_ink if broad_strokes is None else np.where(broad_strokes, 255, other_ink).astype(np.uint8)
     low_caps = _find_low_caps(whole_ink, text_mask, caps + ornaments, line_height, words, rule_mask)
-    caps = _join_cap_parts(caps + low_caps, line_height)
+    tall_caps = caps
+    caps = _join_cap_parts(tall_caps + low_caps, line_height)
     large_pieces += [i for i in np.flatnonzero(stats[:, 3] >= 0.5 * line_height)
-                     if i and any(_is_inside(stats[i], b) for b in caps)]
+                     if i and any(_is_inside(stats[i], b) for b in caps if b not in tall_caps)]
     shown = np.zeros(piece_count, bool)
     shown[[i for i in large_pieces if any(_is_inside(stats[i], b) for b in caps + ornaments)]] = True
     shown[[i for box in corner_boxes for i in np.unique(labels[box.y:box.bottom, box.x:box.right])

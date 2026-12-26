@@ -503,6 +503,22 @@ class CapPartsTest(unittest.TestCase):
             self.assertEqual(_join_cap_parts(caps, LH), joined, name)
 
 
+    def test_text_that_an_initials_box_reaches_over_is_not_in_its_picture(self):
+        """An L with the line's first word above its foot."""
+        img, words = np.full((1200, 900), 255, np.uint8), []
+        cv2.rectangle(img, (100, 205), (128, 310), 0, -1)
+        cv2.rectangle(img, (100, 285), (230, 310), 0, -1)
+        for x0, y in ((150, 205), (250, 245), (250, 285), (100, 330), (100, 370)):
+            for x in range(x0, 760, 100):
+                for letter_x in range(x, x + 70, 22):
+                    cv2.rectangle(img, (letter_x, y + 4), (letter_x + 14, y + 27), 0, -1)
+                words.append((Box(x, y, 80, 32), "verba", 0.95))
+        decoration = find_decoration(img, LH, words, [])
+        self.assertEqual(decoration.caps, [Box(100, 205, 131, 106)])
+        self.assertTrue(decoration.mask[205:311, 100:129].all())
+        self.assertFalse(decoration.mask[205:240, 150:240].any())
+
+
 class LineAcrossPictureTest(unittest.TestCase):
     def _part(self, picture: Box, last_word_x: int = 500) -> list[Region]:
         def make_line(name: str, y: int, *words: tuple[str, int]) -> Line:
