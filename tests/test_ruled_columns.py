@@ -246,6 +246,50 @@ class ColumnsTest(unittest.TestCase):
         self.assertTrue(len(left.footnote_rows) == 1 and 1396 <= left.footnote_rows[0] <= 1402
                         and not right.footnote_rows, (left, right))
 
+    def test_a_drop_cap_beside_the_rule_begins_no_title(self):
+        """The rule bends a little there, so that the line it is taken to follow runs just inside the letter."""
+        ink = _page()
+        ink[200:300, 690:900] = 0
+        for y in range(200, 1850):
+            left = 699 - min(max(320 - y, 0) // 4, 5)
+            ink[y, left:left + 3] = 1
+        for x in (700, 772):  # two letters
+            ink[204:290, x:x + 60] = 1
+            ink[212:282, x + 12:x + 48] = 0
+        parts = split_page_into_parts(ink)
+        self.assertEqual(len([part for part in parts if part.box.y <= 200 and part.box.bottom >= 1850]), 2, parts)
+
+    def test_a_letter_beside_two_of_a_small_title_is_no_rule(self):
+        """In a small title the letters next to a pair stand where the rule would."""
+        plain = _page()
+        plain[200:1850, 699:702] = 1
+        for x in range(560, 840, 16):  # letters 12 pixels wide and 30 high
+            plain[120:150, x:x + 4] = plain[120:124, x:x + 12] = 1
+        narrow = plain.copy()
+        narrow[120:150, 672:680], narrow[120:150, 680:684] = 0, 1  # an "I" for the letter before the pair
+        for name, ink in (("plain", plain), ("narrow", narrow)):
+            with self.subTest(name):
+                title = split_page_into_parts(ink)[0].box
+                self.assertEqual((title.y, title.w), (0, WIDTH))
+                self.assertGreaterEqual(title.bottom, 150)
+
+    def test_a_stroke_or_a_frame_around_a_spaced_title_is_no_rule(self):
+        plain = np.zeros((HEIGHT, WIDTH), np.uint8)
+        _title(plain, 300, 1100, 100)  # the columns would reach up to this one
+        _text(plain, 120, 680, 400, 1850, seed=1)
+        _text(plain, 720, 1280, 400, 1850, seed=2)
+        plain[400:1850, 699:702] = 1
+        for x in range(560, 840, 30):  # letters 18 pixels apart: the rule's line runs between two of them
+            plain[336:366, x:x + 4] = plain[336:340, x:x + 12] = 1
+        stroke, frame = plain.copy(), plain.copy()
+        stroke[280:380, 605:607] = 1
+        frame[280:380, [530, 531, 868, 869]] = frame[280:282, 530:870] = 1
+        for name, ink in (("plain", plain), ("stroke", stroke), ("frame", frame)):
+            with self.subTest(name):
+                parts = split_page_into_parts(ink)
+                self.assertEqual([part.box.w == WIDTH for part in parts], [True, False, False])
+                self.assertGreaterEqual(parts[0].box.bottom, 366)
+
     def test_footnotes_are_told_by_less_than_a_pixel(self):
         """Letters of 20 pixels in the text, of 19 and some of 18 in its notes; and as many dots of 7 on either side."""
         ink = _page()

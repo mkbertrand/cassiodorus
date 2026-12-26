@@ -52,7 +52,8 @@ lines, baselines and text in one pass. This is done around it:
   and was read in halves ("ORDO", "MINN" for "ORDO MISSÆ."). So the rule also ends where two letters 1.8 times as tall
   as the columns' tall ones stand level and near each other across its line, with no rule printed between them (titles
   on 12 of 825 pages of the Missale; none on 937 dev pages). Its line is followed row by row: a rule that leans stands
-  elsewhere at its foot than at its middle, where the last word of a line may reach as far as that. Letters no larger than the columns' own end it when they
+  elsewhere at its foot than at its middle, where the last word of a line may reach as far as that. Nor is a drop cap the
+  start of a title when the rule is printed beside it. Letters no larger than the columns' own end it when they
   stand nearer to each other than 0.6 of the space between the columns ("EJUSDEM PRO SANCTIS AD LIBITUM." in a breviary
   of 1888). Level means that their heads or their feet are, as a J goes below the line; and a letter between the two is
   no rule unless it stands where the rule would ("Duplex 1. classis", with the line through the figure). Where the columns are less than 1.5 letter heights apart, as in many newspapers, this tells nothing, since a
