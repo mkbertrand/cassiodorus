@@ -49,8 +49,8 @@
   pages of the 1852 Missale the height of the letters gave 10.1 to 10.5 pt for lines of one type, their distances a steady
   10.3, and with that size letters stand a third nearer to their print within a word (0.22 pt in the middle, 0.31 before).
   Spacing every pair of letters anew gained almost nothing more. Lines within 6% of one size are of one type, which is the
-  same in the whole book; a page that was photographed from nearer or farther is scaled as a whole (five of 12 pages of
-  one dev book by about 4%). Where the words do not tell, the size comes from the ink height of x-height letters (a, c, e, m,
+  same in the whole book, but the founts of headings are each a type of their own; a page that
+  was photographed from nearer or farther is scaled as a whole (five of 12 pages of one dev book by about 4%). Where the words do not tell, the size comes from the ink height of x-height letters (a, c, e, m,
   n, o, ...): one per block, the median of its lines, and a line keeps its own only where enough letters show one that
   clearly differs. A line in capitals has none; from five letters on it is measured by its font's capitals.
 

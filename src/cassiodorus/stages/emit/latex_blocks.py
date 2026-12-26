@@ -146,7 +146,7 @@ def measure_type_sizes(book: Book, font_commands: FontCommands,
                        styles: dict[str, TextStyle]) -> dict[tuple[int, str], float]:
     """The type size of every line of text (bp), by page index and line. A page that was photographed from nearer or
     farther than the others has larger or smaller type, all of it by the same share."""
-    line_keys, sizes, measured_sizes = [], [], []
+    line_keys, sizes, measured_sizes, founts = [], [], [], []
     for page in book.pages:
         for region in page.regions:
             if region.type not in TEXT_REGIONS or not region.lines or region.fallback_image is not None:
@@ -164,16 +164,17 @@ def measure_type_sizes(book: Book, font_commands: FontCommands,
                 measured_sizes.append(size if letters_em >= MIN_WIDTH_FOR_SIZE_EM else np.nan)
                 line_keys.append((page.index, line.id))
                 sizes.append(size)
+                founts.append(_find_heading_fount(line, styles))
     if not sizes:
         return {}
     page_indices, all_sizes, scales = np.array([index for index, _ in line_keys]), np.array(sizes), np.ones(len(sizes))
-    ratios = np.array(measured_sizes) / _even_type_sizes(all_sizes)
+    ratios = np.array(measured_sizes) / _even_sizes_by_fount(all_sizes, founts)
     for page_index in np.unique(page_indices):
         page_ratios = ratios[(page_indices == page_index) & ~np.isnan(ratios)]
         if (len(page_ratios) >= MIN_LINES_FOR_PAGE_SCALE
             and abs(np.median(page_ratios) - 1) > MIN_PAGE_SCALE_CHANGE_SHARE):
             scales[page_indices == page_index] = np.median(page_ratios)
-    return dict(zip(line_keys, np.round(_even_type_sizes(all_sizes / scales) * scales, 2).tolist()))
+    return dict(zip(line_keys, np.round(_even_sizes_by_fount(all_sizes / scales, founts) * scales, 2).tolist()))
 
 
 def build_line_tex(page: Page, line: Line, size: float, font_commands: FontCommands,
@@ -305,6 +306,20 @@ def _build_column_tex(page: Page, column: _Column, drop_caps: dict[str, tuple[fl
     space_command = f"\\cespace{{{column.space:.2f}}}" if column.space != WORD_SPACE_EM else ""
     return (f"\\put({column.left:.2f},{page_height - column.rows[0].y:.2f}){{{base_command}{space_command}"
             f"\\cebox{{{width:.1f}}}{{{size:.2f}}}{{{column.leadings[size]:.2f}}}{{%\n" + "\n".join(parts) + "}}")
+
+
+def _find_heading_fount(line: Line, styles: dict[str, TextStyle]) -> str:
+    """The fount of capitals that a heading is set in; "" for the text and for headings in its type."""
+    style = styles.get((line.words[0].style_id if line.words else None) or "")
+    return style.id if style is not None and style.is_heading_fount else ""
+
+
+def _even_sizes_by_fount(sizes: np.ndarray, founts: list[str]) -> np.ndarray:
+    """The sizes, evened among the lines of the text, whatever their style, and among those of each heading's fount."""
+    evened_sizes, fount_of_lines = sizes.copy(), np.array(founts)
+    for fount in np.unique(fount_of_lines):
+        evened_sizes[fount_of_lines == fount] = _even_type_sizes(sizes[fount_of_lines == fount])
+    return evened_sizes
 
 
 def _even_type_sizes(sizes: np.ndarray) -> np.ndarray:

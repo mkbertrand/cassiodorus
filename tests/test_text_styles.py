@@ -129,6 +129,7 @@ class SlantStylesTest(unittest.TestCase):
         with patch.object(text_styles, "sort_headings", return_value=types), tempfile.TemporaryDirectory() as folder:
             labels = text_styles.SlantStyles().assign(book, [], LabelPolicy(0.02, 2), Workspace(Path(folder)))
         self.assertEqual({s.id: s.kin for s in labels.styles}, {"s0": [], "c0": [], "c1": []})
+        self.assertEqual([s.id for s in labels.styles if s.is_heading_fount], ["c0", "c1"])
         self.assertEqual([line.words[0].style_id for line in lines], ["s0", "c0", "c1"])
 
     def test_a_heading_in_the_type_of_the_text_is_not_bold(self):

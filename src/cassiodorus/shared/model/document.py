@@ -284,6 +284,7 @@ class TextStyle:
     small_caps: bool = False
     # styles whose letters stand in for those this one has hardly any of, the nearest in size first
     kin: list[str] = field(default_factory=list)
+    is_heading_fount: bool = False  # of capitals that headings alone are printed in, a type of their own
 
 
 @dataclass

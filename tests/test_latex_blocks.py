@@ -488,6 +488,21 @@ class BlocksTest(unittest.TestCase):
         for size in sizes.values():
             self.assertAlmostEqual(size, SIZE, delta=0.05)
 
+    def test_a_headings_fount_has_a_size_of_its_own(self):
+        """One title of a missal, 6% larger than another in other type, was set as large as that and ran into a rule."""
+        for is_heading_fount, expected in ((True, SIZE * 0.95), (False, SIZE)):
+            book = self.book(*(self.full(n) for n in range(6)))
+            title = book.pages[0].regions[0].lines[-1]
+            title.x_height *= 0.95
+            for word in title.words:
+                word.style_id = "c0"
+                for glyph in word.glyphs:
+                    glyph.origin *= 0.95
+            book.styles.append(replace(book.styles[0], id="c0", is_heading_fount=is_heading_fount))
+            sizes = measure_type_sizes(book, FontCommands(book, self.root, Faces()), {s.id: s for s in book.styles})
+            self.assertAlmostEqual(sizes[0, title.id], expected, delta=0.05)
+            self.assertAlmostEqual(sizes[0, "l0"], SIZE, delta=0.05)
+
     def test_a_page_photographed_from_nearer_has_larger_type(self):
         book = self.book(*(self.full(n) for n in range(8)))
         near = copy.deepcopy(book.pages[0])
