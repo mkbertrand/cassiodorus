@@ -22,12 +22,16 @@
   ("Introitus.     Ps. 33."); in lines that are not justified, words stand as far
   apart as in the book (verse is often set wide). A heading whose words stand evenly, but 0.1 em or more farther apart or
   closer than its column's, has a word space of its own (`\spaceskip`): what its letters leave of the line's width. Where
-  that is more than 1.5 times the gaps seen between its words, the line ends in dirt, and the gaps count instead. Clearly
+  that is more than 1.5 times the gaps seen between its words, the line ends in dirt, and the gaps count instead. In a
+  heading in capitals it is the space from where the last letter of one word ends in its font to where the first of the
+  next begins, as they were found on the scan. That may be less than none: a font cast from a title whose letters stand
+  apart has part of the space in its letters. Clearly
   wider gaps are kept (`\hspace`), so that the syllables of a
   chant stand under their notes. Words printed with their letters apart are letterspaced in their font (below),
   capitals in a narrower or wider cut (less than 0.85 or more than 1.2 times the width) are scaled. Which of the two a wide
-  line is, its letters' places tell: a wide cut widens an M more than an I, spacing adds the same to both. Of 112 lines of
-  the 1852 Missale that were scaled wider, 97 are spaced or as wide as their font. Letters count as set apart
+  line is, its letters' places tell: a wide cut widens an M more than an I, spacing adds the same to both. In a heading
+  each word of four letters or more has its own spacing: in "CLEMENTIS VIII." the numeral is set closer than the name,
+  and with one spacing for both the line passed for a wide cut, and was set too fat. Letters count as set apart
   when at least three quarters of a word's (or a whole line's) steps agree to within 0.06 em, or 0.4 of the spacing,
   and the spacing is no more than 0.8 em: the gaps between syllables under chant ("fi dé li um"), a word measured from
   inside a drop cap, or a piece of frame read as letters had been spread over every letter of a word. A word of five

@@ -48,6 +48,11 @@ SIZE_AGREEMENT_SHARE = 0.015  # share within which the lines that agree on a typ
 WORD_SPACE_EM, MIN_WORD_SPACE_EM = 0.3, 0.13  # em between words, and at least in a full line
 # em by which a line's letters stand apart to be letterspaced, and how many steps from letter to letter tell...
 MIN_LINE_LETTERSPACING_EM, MIN_STEPS_FOR_LETTERSPACING = 0.03, 6
+MIN_STEPS_IN_HEADING_WORD = 3  # with fewer, a word of a line in capitals is spaced as the whole line
+# em between the words of a heading, less than none where its font is made of letters that stand apart, and by how much
+# one such space may be wider than another
+MIN_HEADING_SPACE_EM, MAX_HEADING_SPACE_DIFFERENCE_EM = -0.2, 0.3
+MIN_HEADING_SPACE_CHANGE_EM = 0.03  # by which it differs from the usual space to be set: a title may have ten
 MIN_LETTER_ADVANCE_EM, MAX_STEP_MISFIT_EM = 0.1, 0.3  # bounds, so that a misread letter does not outweigh the others
 # times its printed width that a line by itself is wide in its font when it is a narrow cut of it
 MIN_NARROW_CUT_WIDTH_RATIO = 1.06
@@ -332,8 +337,9 @@ def _build_row_tex(row: _Row, room: float, is_filled: bool, word_space: float, b
         text = ""
 
     own_space = None if is_filled else _measure_own_space(row, dpi, word_space, font_commands)
-    word_space = own_space or word_space
-    gaps = [" "] * (len(row.words) - 1) if own_space else _choose_gaps(row, dpi, is_filled, word_space, font_commands)
+    word_space = word_space if own_space is None else own_space
+    gaps = (_choose_gaps(row, dpi, is_filled, word_space, font_commands) if own_space is None
+            else [" "] * (len(row.words) - 1))
     space_count = len(gaps) + sum(gap.startswith("\\cegap") for gap in gaps)
     for word, letterspacing, gap in zip(row.words, row.letterspacings, ["", *gaps]):
         for piece_idx, (key, ink, piece) in enumerate(
@@ -347,7 +353,7 @@ def _build_row_tex(row: _Row, room: float, is_filled: bool, word_space: float, b
     close()
     if row.wide != 1.0:
         tex = f"\\scalebox{{{row.wide:.3f}}}[1]{{{tex}}}"
-    if own_space:
+    if own_space is not None:
         tex = f"{{\\spaceskip={own_space * row.size:.1f}bp\\relax {tex}}}"
     if row.letters is None:  # in a font whose widths are not the book's
         return f"\\cefit{{{max(row.right - row.left, 0.5):.1f}}}{{{tex}}}"
@@ -365,6 +371,8 @@ def _measure_own_space(row: _Row, dpi: float, word_space: float, font_commands: 
     the words, the line's end is dirt, and the gaps tell."""
     if row.letters is None or len(row.words) < 2:
         return None
+    if row.line.text.isupper() and (space := _measure_heading_space(row, dpi, font_commands)) is not None:
+        return space if abs(space - word_space) >= MIN_HEADING_SPACE_CHANGE_EM else None
     gaps = _measure_word_gaps(row, dpi, font_commands)
     last_word = row.words[-1]
     paper_after = (load_metrics(find_word_fonts(last_word, font_commands)[0]).right(last_word.text)
@@ -376,6 +384,23 @@ def _measure_own_space(row: _Row, dpi: float, word_space: float, font_commands: 
             or not MIN_WORD_SPACE_EM < space < MAX_OWN_SPACE_EM):
         return None
     return space if abs(space - word_space) >= MIN_OWN_SPACE_CHANGE_EM else None
+
+
+def _measure_heading_space(row: _Row, dpi: float, font_commands: FontCommands) -> float | None:
+    """The space between the words of a heading in capitals, in em of its font: what lies between where the letters of
+    one word end and those of the next begin as they were found on the scan. The words' boxes may reach over it. In a
+    font made of letters that stand apart, some of that space belongs to the letters, and little is left or none. None
+    where the letters' places are not known, or the spaces differ."""
+    em_size, gaps = row.size * row.wide, []
+    for word, next_word, letterspacing in zip(row.words, row.words[1:], row.letterspacings):
+        font_path = find_word_fonts(word, font_commands)[1]
+        if not (word.glyphs and next_word.glyphs) or None in (word.glyphs[-1].origin, next_word.glyphs[0].origin):
+            return None
+        last_advance = load_metrics(font_path).advance(_choose_character(word.glyphs[-1])) + letterspacing
+        gaps.append(to_points(next_word.glyphs[0].origin - word.glyphs[-1].origin, dpi) / em_size - last_advance)
+    space = sum(gaps) / len(gaps)
+    is_even = max(gaps) - min(gaps) <= MAX_HEADING_SPACE_DIFFERENCE_EM
+    return space if is_even and MIN_HEADING_SPACE_EM <= space < MAX_OWN_SPACE_EM else None
 
 
 def _measure_word_gaps(row: _Row, dpi: float, font_commands: FontCommands) -> list[float]:
@@ -473,9 +498,9 @@ def _build_row(page: Page, line: Line, size: float, font_commands: FontCommands,
     row.wide = measure_width_ratio(line, size, dpi, font_commands)
     own_sizes = [_find_own_size(w, styles) for w in words]
     steps_by_word = [_measure_letter_steps(w, dpi, font_commands) for w in words]
-    steps = [s for own_size, word_steps in zip(own_sizes, steps_by_word) if not own_size for s in word_steps]
-    if row.wide > 1.0 and len(steps) >= MIN_STEPS_FOR_LETTERSPACING:
-        row.wide = _fit_width_ratio(steps, size)
+    line_steps = [word_steps for own_size, word_steps in zip(own_sizes, steps_by_word) if not own_size and word_steps]
+    if row.wide > 1.0 and sum(map(len, line_steps)) >= MIN_STEPS_FOR_LETTERSPACING:
+        row.wide = _fit_width_ratio(line_steps, size)
     row.letterspacings = [0.0] * len(words)
     if row.wide == 1.0:
         row.letterspacings = _measure_letterspacings(steps_by_word, [own_size or size for own_size in own_sizes],
@@ -764,15 +789,20 @@ def _choose_character(glyph: Glyph) -> str:
     return (glyph.variant and to_alternate_character(text)) or text
 
 
-def _fit_width_ratio(steps: list[_LetterStep], size: float) -> float:
+def _fit_width_ratio(steps_by_word: list[list[_LetterStep]], size: float) -> float:
     """How many times as wide as in their font the letters of a line are that take more room: 1 where they are only set
-    apart. A wide cut widens an M more than an I; letterspacing adds the same to both."""
-    measured_em, font_em = np.array([(step.measured / size, step.em) for step in steps]).T
+    apart. A wide cut widens an M more than an I; letterspacing adds the same to both, though not to every word: a
+    numeral is often set closer than the name before it."""
+    measured_em, font_em = np.array([(step.measured / size, step.em) for steps in steps_by_word for step in steps]).T
     width_ratio = float(np.median(measured_em / np.maximum(font_em, MIN_LETTER_ADVANCE_EM)))
     if width_ratio <= STRETCHED_WIDTH_RATIOS[1]:
         return 1.0
+    added_em = measured_em - font_em
+    spacings_em = np.concatenate([
+        np.full(len(steps), statistics.median([step.measured / size - step.em for step in steps])
+                if len(steps) >= MIN_STEPS_IN_HEADING_WORD else np.median(added_em)) for steps in steps_by_word])
     misfits = [float(np.mean(np.minimum(np.abs(measured_em - expected_em), MAX_STEP_MISFIT_EM)))
-               for expected_em in (font_em * width_ratio, font_em + np.median(measured_em - font_em))]
+               for expected_em in (font_em * width_ratio, font_em + spacings_em)]
     return width_ratio if misfits[0] < misfits[1] else 1.0
 
 
@@ -785,10 +815,12 @@ def _measure_letterspacings(steps_by_word: list[list[_LetterStep]], sizes: list[
     line_gaps = [gap for gaps in gaps_by_word for gap in gaps]
     if len(line_gaps) >= MIN_STEPS_FOR_LETTERSPACING:
         letterspacing = statistics.median(line_gaps)
-        # a heading in capitals, which are of many widths, never measures evenly
-        if (MIN_LINE_LETTERSPACING_EM <= letterspacing <= MAX_LETTERSPACING_EM
-            and (is_in_capitals or _is_even(line_gaps, letterspacing))):
-            return [letterspacing] * len(sizes)
+        if MIN_LINE_LETTERSPACING_EM <= letterspacing <= MAX_LETTERSPACING_EM:
+            if is_in_capitals:  # which are of many widths, and never measure evenly
+                return [min(max(statistics.median(gaps), 0.0), MAX_LETTERSPACING_EM)
+                        if len(gaps) >= MIN_STEPS_IN_HEADING_WORD else letterspacing for gaps in gaps_by_word]
+            if _is_even(line_gaps, letterspacing):
+                return [letterspacing] * len(sizes)
     letterspacings = [_find_word_letterspacing(gaps) for gaps in gaps_by_word]
     # two letters alone tell little, but beside a spaced word they are spaced when they stand as far apart
     return [next((neighbor for neighbor in (*letterspacings[max(word_idx - 1, 0):word_idx],

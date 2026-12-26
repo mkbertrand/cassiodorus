@@ -91,9 +91,9 @@ class HeadingTest(unittest.TestCase):
             def advance(self, text: str) -> float:
                 return sum({"I": 0.4, "M": 1.0}.get(c, 0.7) for c in text)
 
-        def build_line(widened: float, added_em: float) -> Line:
+        def build_line(widened: float, *added_ems: float, texts: tuple[str, str] = ("PRIMAM", "MISSAM")) -> Line:
             x, words = 100.0, []
-            for text in ("PRIMAM", "MISSAM"):
+            for text, added_em in zip(texts, (*added_ems, *added_ems)):
                 glyphs = []
                 for c in text:
                     step = CastFont().advance(c) * 100 * widened + 100 * added_em
@@ -110,6 +110,9 @@ class HeadingTest(unittest.TestCase):
                 _, _, tex = latex_blocks.build_line_tex(page, build_line(widened, added_em), 100, CMDS, {})
                 self.assertIn(printed_as, tex)
                 self.assertEqual("scalebox" in tex, widened > 1)
+            # a numeral set closer than the name before it, "CLEMENTIS VIII.", measures much as if both were widened
+            name_and_numeral = build_line(1.0, 0.28, 0.16, texts=("PRAMPA", "IIIIII"))
+            self.assertNotIn("scalebox", latex_blocks.build_line_tex(page, name_and_numeral, 100, CMDS, {})[2])
             with patch.object(latex_blocks, "measure_width_ratio", lambda *_: 1.5):  # its boxes hold the spaces too
                 for widened in (1.0, 1.1):
                     _, _, tex = latex_blocks.build_line_tex(page, build_line(widened, 0.0), 100, CMDS, {})

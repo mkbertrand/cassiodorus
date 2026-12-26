@@ -353,6 +353,27 @@ class BlocksTest(unittest.TestCase):
     def test_a_bracket_is_no_option_of_the_font(self):
         self.assertIn("{[}", latex_words.escape_tex("[Enter"))
 
+    def test_the_words_of_a_heading_stand_as_far_apart_as_its_letters_tell(self):
+        """In a font made of letters that stand apart, some of the space between words is in the letters."""
+        def set_heading(*gaps_em: float) -> str:
+            heading = line("l0", " ".join(["ANNO"] * (len(gaps_em) + 1)), 20, 40)
+            x = heading.words[0].glyphs[0].origin
+            for word, gap_em in zip(heading.words, (*gaps_em, 0.0)):
+                shift = x - word.glyphs[0].origin
+                for glyph in word.glyphs:
+                    glyph.origin += shift
+                    glyph.box = replace(glyph.box, x=round(glyph.box.x + shift))
+                word.box = replace(word.box, x=round(word.box.x + shift))
+                x = word.glyphs[-1].origin + (WIDE + gap_em) * SIZE * K
+            heading.box = replace(heading.box, w=heading.words[-1].box.right - heading.box.x)
+            heading.words[0].box = replace(heading.words[0].box, w=heading.words[0].box.w + 60)  # reaches over the gap
+            return self.tex(heading)
+
+        for gaps_em, space in (((0.5, 0.6), 5.5), ((0.1, 0.12), 1.1), ((-0.05, 0.05), 0.0)):
+            self.assertIn(f"\\spaceskip={space * SIZE / 10:.1f}bp\\relax", set_heading(*gaps_em), gaps_em)
+        for gaps_em in ((0.3, 0.32), (0.2, 0.9)):  # as usual; uneven
+            self.assertNotIn("spaceskip", set_heading(*gaps_em), gaps_em)
+
     def test_a_line_by_itself_has_the_words_as_far_apart_as_the_book(self):
         letters = 95.0  # points of "annos dominorum mensi"
         for gap, expected in ((8.0, "{\\spaceskip=8.0bp\\relax annos dominorum mensi}"), (3.5, "annos dominorum mensi"),
@@ -410,7 +431,10 @@ class BlocksTest(unittest.TestCase):
     def test_a_heading_in_capitals_may_measure_unevenly(self):
         uneven_gaps = [0.1, 0.3, 0.02, 0.2, 0.35, 0.19]
         steps = [_LetterStep(10.0 * (0.5 + gap), 0.5, True) for gap in uneven_gaps]
-        self.assertAlmostEqual(_measure_letterspacings([steps[:3], steps[3:]], [10.0] * 2, True)[0], 0.195)
+        in_capitals = _measure_letterspacings([steps[:3], steps[3:]], [10.0] * 2, True)
+        self.assertAlmostEqual(in_capitals[0], 0.1)  # each word by itself: numerals are often set closer than names
+        self.assertAlmostEqual(in_capitals[1], 0.2)
+        self.assertAlmostEqual(_measure_letterspacings([steps[:2], steps[2:]], [10.0] * 2, True)[0], 0.195)
         self.assertEqual(_measure_letterspacings([steps[:3], steps[3:]], [10.0] * 2, False)[0], 0.0)
 
     def test_letters_that_all_stand_apart_are_spaced_though_their_font_is_uneven(self):
