@@ -178,6 +178,7 @@ wrong is mended in the font. In force:
 
 - A typeface that is slightly uneven by design loses some of that (IM Fell, Comic Neue; see "Is it the design, or our
   drawing?").
-- Bold is sometimes merged into the regular face: the headwords in Pataky's dictionary, a heading in Krafft.
+- Bold that is hardly heavier than the text is merged into the regular face: the headwords of Wander's dictionary of
+  proverbs, a few of Pataky's.
 - An initial that touches a word's box can be lost before it reaches the font builder.
 - A heading's capitals often have few prints, so their fonts are the roughest.
