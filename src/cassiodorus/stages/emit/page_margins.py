@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -58,9 +59,10 @@ def plan_sheets(book: Book) -> dict[int, Sheet]:
     if not sizes:
         return {}
     usual_size = np.median(np.array(list(sizes.values())), axis=0)
-    usual_size_pages = [p for p in book.pages if all(abs(a - b) <= MAX_SIZE_DIFFERENCE_SHARE * b
-                                                     for a, b in zip(sizes[p.index], usual_size))]
+    usual_size_pages = [p for p in book.pages if not p.quarter_turns and _is_of_size(sizes[p.index], usual_size)]
     page_sheets = {i: Sheet(*size) for i, size in sizes.items()}
+    page_sheets |= {p.index: Sheet(*usual_size[::-1].tolist()) for p in book.pages if p.quarter_turns
+                    and _is_of_size(sizes[p.index][::-1], usual_size)}
     moves: dict[int, list[float]] = {p.index: [0.0, 0.0] for p in usual_size_pages}
     for side in (0, 1):
         side_pages = [p for p in usual_size_pages if p.index % 2 == side]
@@ -74,6 +76,10 @@ def plan_sheets(book: Book) -> dict[int, Sheet]:
     log.info("emit: %d of %d pages made %.1f by %.1f pt; print moved %.1f pt across, %.1f down (median), %.1f at most",
              len(usual_size_pages), len(sizes), *usual_size, *np.median(steps, axis=0), steps.max())
     return page_sheets
+
+
+def _is_of_size(size: Iterable[float], usual_size: Iterable[float]) -> bool:
+    return all(abs(own - usual) <= MAX_SIZE_DIFFERENCE_SHARE * usual for own, usual in zip(size, usual_size))
 
 
 @dataclass(frozen=True)

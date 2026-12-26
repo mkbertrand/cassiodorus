@@ -128,6 +128,7 @@ class PageCleaner:
         gray = cv2.imread(str(master), cv2.IMREAD_GRAYSCALE)
         if gray is None:
             raise RuntimeError(f"OpenCV could not read {master}")
+        gray = turn_quarters(gray, page.quarter_turns)
         dpi = page.dpi
         if self.target_letter:
             letter_height = measure_letter_height(gray)
@@ -500,6 +501,11 @@ def straighten(image: np.ndarray, angle: float, lean: tuple[float, ...] = (),
                                                            + inverse_rotation[1, 2],
                                                            cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     return straightened
+
+
+def turn_quarters(image: np.ndarray, quarter_turns: int) -> np.ndarray:
+    """The image turned to the left by so many quarters."""
+    return np.ascontiguousarray(np.rot90(image, quarter_turns)) if quarter_turns else image
 
 
 def rotate(gray: np.ndarray, angle: float) -> np.ndarray:

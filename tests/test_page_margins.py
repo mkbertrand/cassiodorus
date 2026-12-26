@@ -63,6 +63,21 @@ class MarginTest(unittest.TestCase):
         self.assertEqual({s.width for i, s in found.items() if i != 20}, {402.0})
         self.assertEqual(found[20], Sheet(700.0, 600.0))
 
+    def test_a_page_printed_sideways_gets_that_size_turned(self):
+        pages = [page(i, wider=10 * (i % 3)) for i in range(40)]
+        for i, width, height in ((20, HEIGHT, WIDTH), (21, HEIGHT, 2 * WIDTH)):  # the second is a folded plate
+            pages[i] = Page(i, width, height, DPI, PageImages(f"{i}.png"), quarter_turns=1)
+        found = plan_sheets(book(pages))
+        self.assertEqual(found[20], Sheet(600.0, 402.0))
+        self.assertEqual(found[21], Sheet(600.0, 800.0))
+
+    def test_a_viewer_turns_only_a_page_printed_sideways(self):
+        pages = [page(i) for i in range(3)]
+        pages[1].quarter_turns = 3
+        attributes = [row for row in convert_book_to_latex(book(pages), Path(".")).splitlines() if "pageattr" in row]
+        self.assertEqual(attributes, ["\\pdfvariable pageattr{}", "\\pdfvariable pageattr{/Rotate 270}",
+                                      "\\pdfvariable pageattr{}"])
+
     def test_a_chapter_that_begins_low_is_not_drawn_up(self):
         pages = [page(i, *off) for i, off in self.off.items()]
         for i in (9, 16):

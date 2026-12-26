@@ -81,6 +81,20 @@ estimate is 11% off at the median. A large folio cannot be told from its pixels:
    local mean and spread come from OpenCV box filters; scikit-image's version gave the same pixels
    but ran slower on several threads than on one.
 
+**Pages printed sideways** (`stages/preprocess/page_orientation.py`), such as a wide table or a family tree that stands
+turned by a quarter on its page, are cleaned a second time, turned upright, and all later stages work on them as on any
+other page. In a line of print a letter's nearest neighbor stands beside it; where for three quarters of a page's letters
+it stands above or below, the page is printed sideways. Of 2,886 pages of 72 books none had more than 0.65 of its letters
+like that, engravings and tables among them; a family tree printed sideways had 0.9. Which way it is turned, the letters'
+feet and tops tell: in Latin type neighbors often share their feet but not their tops, in Cyrillic and some Greek type it
+is the reverse, so the book's upright pages tell which it is. Printers set the head of such a page to the left or to the
+right. Tried on 582 pages of 71 books turned by hand both ways, 97% were noticed; of these 98% were turned the right way,
+the others left alone (all in two books, one Cyrillic and one Greek, whose type leans neither way) and none turned the
+wrong way. In the finished PDF such a page is set upright, with a mark that has viewers show it sideways, as the book
+does (`/Rotate`), so that its text can be found and copied. Not handled: a page number that stands upright on such a page
+is set turned like the rest of the page, and squeezed; a table printed sideways on part of an upright page
+is not found.
+
 The master is kept untouched. Spreads (two pages in one image) are not split yet, and a page is not
 dewarped beyond its lean and curl. Margins and page sizes are evened
 out in stage 9 ([emit.md](emit.md)).

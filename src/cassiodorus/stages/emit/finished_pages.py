@@ -26,6 +26,7 @@ import numpy as np
 from cassiodorus.shared.core.page_workers import map_pages
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Book, Page
+from cassiodorus.stages.preprocess.clean_pages import turn_quarters
 
 log = logging.getLogger(__name__)
 DRAWN_DPI = 120  # resolution at which pages are compared
@@ -75,7 +76,7 @@ def check_finished_pages(book: Book, workspace: Workspace, pdf: Path, workers: i
             scanned_ink = read_scanned_ink(page, workspace)
             if scanned_ink is None:
                 return None
-            drawn = draw_pdf_page(pdf, pdf_page_numbers[page.index], DRAWN_DPI, Path(image_dir))
+            drawn = draw_pdf_page(pdf, pdf_page_numbers[page.index], DRAWN_DPI, Path(image_dir), page.quarter_turns)
             return compare_page(page.index, move_ink(scanned_ink, moves.get(page.index, (0.0, 0.0)), drawn.shape),
                                 drawn < MAX_PAPER_GRAY_LEVEL)
 
@@ -153,8 +154,9 @@ def move_ink(ink: np.ndarray, moved_pt: tuple[float, float], shape: tuple[int, i
     return moved
 
 
-def draw_pdf_page(pdf: Path, number: int, dpi: float, folder: Path) -> np.ndarray:
-    """A page of the PDF, counted from 1, in gray levels."""
+def draw_pdf_page(pdf: Path, number: int, dpi: float, folder: Path, quarter_turns: int = 0) -> np.ndarray:
+    """A page of the PDF, counted from 1, in gray levels; turned to the left by so many quarters, as Page.quarter_turns
+    says."""
     # pdftocairo, not pdftoppm: pdftoppm draws text 1 px higher than placed
     image_base = folder / f"p{number}"
     subprocess.run(["pdftocairo", "-f", str(number), "-l", str(number), "-r", str(dpi), "-gray", "-png",
@@ -162,7 +164,7 @@ def draw_pdf_page(pdf: Path, number: int, dpi: float, folder: Path) -> np.ndarra
     image_path = Path(f"{image_base}.png")
     drawn = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
     image_path.unlink()
-    return drawn
+    return turn_quarters(drawn, quarter_turns)
 
 
 def find_ink_place(printed: np.ndarray, ours: np.ndarray, max_distance_penalty: float) -> tuple[float, int, int]:

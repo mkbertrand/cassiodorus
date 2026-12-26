@@ -260,7 +260,8 @@ class Page:
     dpi: float
     images: PageImages
     label: str = ""  # printed page number, once known
-    rotation: float = 0.0  # degrees the (scaled) master was turned by, about its centre, to make the cleaned images
+    quarter_turns: int = 0  # by which the master was turned to the left first of all: 1 or 3 on a page printed sideways
+    rotation: float = 0.0  # degrees it was then turned by (scaled), about its centre, to make the cleaned images
     regions: list[Region] = field(default_factory=list)
     lean: tuple[float, ...] = ()  # degrees its lines still leaned by after that, at even distances from the top of
     # the page to the bottom, before the cleaned images were straightened; () = they did not

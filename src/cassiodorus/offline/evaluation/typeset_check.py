@@ -48,7 +48,7 @@ def score_typeset(book: Book, work: Path) -> TypesetScore:
         for number, page in enumerate(book.pages, 1):
             scan = cv2.imread(str(work / page.images.bilevel), cv2.IMREAD_GRAYSCALE)
             gray = cv2.imread(str(work / page.images.gray), cv2.IMREAD_GRAYSCALE)
-            drawn = draw_pdf_page(pdf, number, page.dpi, Path(image_dir))
+            drawn = draw_pdf_page(pdf, number, page.dpi, Path(image_dir), page.quarter_turns)
             scores += _score_page_words(page, scan, gray, drawn, moves.get(page.index, (0.0, 0.0)))
     found_scores = np.array([s for s in scores if s[0] >= MIN_FOUND_IOU])
     if not len(found_scores):

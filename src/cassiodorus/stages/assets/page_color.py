@@ -11,7 +11,7 @@ import numpy as np
 
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Page
-from cassiodorus.stages.preprocess.clean_pages import straighten
+from cassiodorus.stages.preprocess.clean_pages import straighten, turn_quarters
 
 MAX_GRAY_CHANNEL_SPREAD = 16  # color channels never further apart than this: a gray scan
 
@@ -30,6 +30,7 @@ def load_color_page(page: Page, workspace: Workspace) -> np.ndarray | None:
     sample = image[::4, ::4]
     if int((sample.max(2) - sample.min(2)).max()) <= MAX_GRAY_CHANNEL_SPREAD:
         return None
+    image = turn_quarters(image, page.quarter_turns)
     if image.shape[:2] != (page.height, page.width):
         image = cv2.resize(image, (page.width, page.height), interpolation=cv2.INTER_CUBIC)  # as stage 1 enlarges it
     return straighten(image, page.rotation, page.lean, page.curl)

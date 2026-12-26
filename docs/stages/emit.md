@@ -148,7 +148,7 @@ side are not brought to one level: they miss it by 0.3 pt in the middle, as far 
 
 Pages lie a little differently on their scans and are cut to slightly
 different sizes. In the finished book every page has the book's usual size (a folded plate or a cover that differs by more
-than 8% keeps its own), and all that is on a page moves together to where print usually stands on that side of the book. The
+than 8% keeps its own; a page printed sideways, which is set upright, has the usual size lying down), and all that is on a page moves together to where print usually stands on that side of the book. The
 page's rules, the edges its lines share, its running header, its first and its last line vote on the step; pages with nothing
 in common with the others move as their neighbors do. Nothing changes its place against the rest of its page. Judged by
 things that took no part in the vote, the usual distance from the middle falls from 2.6 to 1.0 pt at the right edge of the

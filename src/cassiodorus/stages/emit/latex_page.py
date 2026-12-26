@@ -99,6 +99,8 @@ def _build_page(page: Page, sheet: Sheet, sizes: dict[tuple[int, str], float], f
     page_tex = [
         f"% page {page.index + 1}" + (f" (printed {page.label})" if page.label else ""),
         f"\\pagewidth={sheet.width:.2f}bp \\pageheight={sheet.height:.2f}bp",
+        # a page printed sideways is set upright, and shown as it is printed: a viewer turns it to the right
+        f"\\pdfvariable pageattr{{{f'/Rotate {90 * page.quarter_turns}' if page.quarter_turns else ''}}}",
         # a box of no height holds the page's picture: TeX's page builder never sees it overflow, so
         # one scanned page is exactly one output page
         f"\\vbox to 0pt{{\\hbox{{\\begin{{picture}}({sheet.width:.2f},{sheet.height:.2f})({left:.2f},{bottom:.2f})",

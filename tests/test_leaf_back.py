@@ -42,6 +42,18 @@ class ShowThroughTest(unittest.TestCase):
         self.assertEqual(back.bilevel, self.back.images.bilevel)
         np.testing.assert_allclose(back.transform, [[1, 0, -9], [0, 1, 7]], atol=1.5)
 
+    def test_the_back_of_a_page_printed_sideways_is_turned_with_it(self):
+        for page_turns, back_turns in ((1, 0), (0, 3), (3, 1)):
+            with self.subTest(page_turns=page_turns, back_turns=back_turns):
+                sideways = self._write_page(6, np.rot90(self.ornament > 0, page_turns),
+                                            np.rot90(255 - self.darkness, page_turns))
+                back = self._write_page(7, np.rot90(draw_text(seed=1), back_turns))
+                sideways.quarter_turns, back.quarter_turns = page_turns, back_turns
+                found = find_leaf_back(sideways, [back], self.workspace)
+                self.assertIsNotNone(found)
+                shows = np.rot90(self.shows > 0.5, page_turns)
+                self.assertGreater(find_show_through(sideways, found, self.workspace)[shows].mean(), 0.8)
+
     def test_nothing_is_taken_for_the_back_that_does_not_show(self):
         other_book = self._write_page(5, draw_text(seed=2, line_pitch=41))
         self.assertIsNone(find_leaf_back(self.page, [other_book], self.workspace))

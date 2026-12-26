@@ -12,6 +12,7 @@ import numpy as np
 
 from cassiodorus.shared.core.workspace import Workspace
 from cassiodorus.shared.model import Page
+from cassiodorus.stages.preprocess.clean_pages import turn_quarters
 
 SEARCH_REDUCTION = 4  # times smaller than the page are the images in which the back is searched
 MAX_TURN_DEG = 1.0  # the two sides of a leaf are straightened one by one, and may be turned this much to each other
@@ -39,6 +40,7 @@ class LeafBack:
     """The page on the other side of a leaf, and how it lies under this one."""
 
     bilevel: str  # its cleaned page, relative to the workspace root
+    quarter_turns: int  # to the left, that bring it to lie as this page does
     transform: np.ndarray  # 2 x 3, from its mirrored pixels to those of this page
     visible_share: float  # of its print on this page's bare paper
 
@@ -55,11 +57,13 @@ def find_leaf_back(page: Page, neighbors: list[Page], workspace: Workspace) -> L
         return None
     backs = []
     for neighbor in neighbors:
-        back_ink = _load_ink(neighbor.images.bilevel, workspace)
+        # seen through the leaf it is mirrored, and so are its turns
+        quarter_turns = -(page.quarter_turns + neighbor.quarter_turns) % 4
+        back_ink = _load_ink(neighbor.images.bilevel, workspace, quarter_turns)
         for transform in _lay_under(marks, _reduce(is_paper) > 0.9, back_ink) if back_ink is not None else []:
             print_behind = _mirror_print(back_ink, transform, tone.shape)
             visible_share = _measure_visible_share(tone, is_paper, print_behind, page.dpi)
-            backs.append(LeafBack(neighbor.images.bilevel, transform, visible_share))
+            backs.append(LeafBack(neighbor.images.bilevel, quarter_turns, transform, visible_share))
     best = max(backs, key=lambda back: back.visible_share, default=None)
     return best if best is not None and best.visible_share >= MIN_VISIBLE_SHARE else None
 
@@ -67,7 +71,7 @@ def find_leaf_back(page: Page, neighbors: list[Page], workspace: Workspace) -> L
 def find_show_through(page: Page, back: LeafBack, workspace: Workspace) -> np.ndarray:
     """Where the back of the leaf shows through the page: faint marks on the back's print. Ink of this side stays with
     its soft edge, and so does shading, which goes on beside that print."""
-    tone, back_ink = _load_tone(page, workspace), _load_ink(back.bilevel, workspace)
+    tone, back_ink = _load_tone(page, workspace), _load_ink(back.bilevel, workspace, back.quarter_turns)
     is_ink = tone < MAX_INK_BRIGHTNESS_SHARE * 255
     is_paper = _measure_ink_distance(is_ink) > STROKE_EDGE_MM * page.dpi / MM_PER_INCH
     print_behind = _mirror_print(back_ink, back.transform, tone.shape)
@@ -160,9 +164,9 @@ def _load_tone(page: Page, workspace: Workspace) -> np.ndarray | None:
     return np.minimum(gray * np.float32(255 / paper), 255)
 
 
-def _load_ink(bilevel: str, workspace: Workspace) -> np.ndarray | None:
+def _load_ink(bilevel: str, workspace: Workspace, quarter_turns: int = 0) -> np.ndarray | None:
     image = cv2.imread(str(workspace.to_absolute(bilevel)), cv2.IMREAD_GRAYSCALE) if bilevel else None
-    return None if image is None else image < 128
+    return None if image is None else turn_quarters(image, quarter_turns) < 128
 
 
 def _measure_ink_distance(ink: np.ndarray) -> np.ndarray:
