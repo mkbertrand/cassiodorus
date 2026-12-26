@@ -217,7 +217,7 @@ class FontWordChecker:
                 for page, found in doubts_by_page.values())
         previous_change_count = len(self.changes)
         for (page, page_doubts), answers in zip(doubts_by_page.values(),
-                                                self._compare_pages(jobs, paths, len(doubts_by_page))):
+                                                _compare_pages(jobs, paths, len(doubts_by_page), self.workers)):
             for (word, doubtful_word, prints), distances in zip(page_doubts, answers):
                 # the first reader's word stands there now
                 if distances is None or word.text != doubtful_word.readings[0]:
@@ -239,14 +239,32 @@ class FontWordChecker:
                  len(self.changes) - previous_change_count, time.monotonic() - began)
         return len(self.changes) - previous_change_count
 
-    def _compare_pages(self, jobs: Iterable[tuple[str, list[_DoubtfulWord]]], paths: dict[str, str],
-                       page_count: int) -> Iterator[list[list[float] | None]]:
-        if self.workers > 1 and page_count >= MIN_PAGES_FOR_PROCESS_POOL:
-            with create_process_pool(self.workers, _share_faces, paths) as pool:
-                yield from run_in_order(pool, _compare_job, jobs, 2 * self.workers)
-        else:
-            faces = _WordFaces(paths)
-            yield from (_compare_page(path, asked, faces) for path, asked in jobs)
+
+def measure_word_distances(book: Book, fonts: list[Font], placed_words: list[tuple[Page, Line, int]],
+                           workspace: Workspace, workers: int = 1) -> list[float | None]:
+    """How far each word (its page, line and place there), set in the book's fonts, is from the scan, as a share of the
+    scan's ink. Infinite where the print cannot be stretched to it; None where the page or the fonts tell nothing."""
+    paths = find_font_paths(book, fonts, workspace)
+    if not paths or not placed_words:
+        return [None] * len(placed_words)
+    faces, default_style = _WordFaces(paths), book.styles[0].id
+    pages = {page.index: page for page, _, _ in placed_words}
+    x_heights = _measure_line_xheights(replace(book, pages=list(pages.values())))
+    distances: list[float | None] = [None] * len(placed_words)
+    words_by_page: dict[int, list[tuple[int, _DoubtfulWord]]] = {}
+    for placed_idx, (page, line, word_idx) in enumerate(placed_words):
+        word, x_height = line.words[word_idx], x_heights.get(id(line), 0)
+        style, baseline = word.style_id or default_style, _measure_baseline(word.glyphs)
+        if x_height >= MIN_X_HEIGHT_PX and baseline is not None and faces.has(style, word.text):
+            words_by_page.setdefault(page.index, []).append(
+                (placed_idx, _DoubtfulWord(style, (word.text,), word.box, _find_search_span(line, word_idx, x_height),
+                                           (line.box.x, line.box.right), baseline, x_height)))
+    jobs = ((str(workspace.to_absolute(pages[page_index].images.gray)), [word for _, word in found])
+            for page_index, found in words_by_page.items())
+    for found, answers in zip(words_by_page.values(), _compare_pages(jobs, paths, len(words_by_page), workers)):
+        for (placed_idx, _), answer in zip(found, answers):
+            distances[placed_idx] = None if answer is None else answer[0]
+    return distances
 
 
 def set_word(word: Word, text: str, measure_advance: Callable[[str], float], em_px: float) -> bool:
@@ -395,6 +413,16 @@ def _find_changed_span(before: str, after: str) -> tuple[int, int, int]:
     while tail_length < min(len(before), len(after)) - start and before[-1 - tail_length] == after[-1 - tail_length]:
         tail_length += 1
     return start, len(before) - tail_length, len(after) - tail_length
+
+
+def _compare_pages(jobs: Iterable[tuple[str, list[_DoubtfulWord]]], paths: dict[str, str], page_count: int,
+                   workers: int) -> Iterator[list[list[float] | None]]:
+    if workers > 1 and page_count >= MIN_PAGES_FOR_PROCESS_POOL:
+        with create_process_pool(workers, _share_faces, paths) as pool:
+            yield from run_in_order(pool, _compare_job, jobs, 2 * workers)
+    else:
+        faces = _WordFaces(paths)
+        yield from (_compare_page(path, asked, faces) for path, asked in jobs)
 
 
 def _compare_page(path: str, doubtful_words: list[_DoubtfulWord], faces: _WordFaces) -> list[list[float] | None]:

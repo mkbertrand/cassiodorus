@@ -137,7 +137,7 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
     if gray is None or gray.shape != pieces.labels.shape:
         return page, Leftovers()
     between_sides = _find_pieces_between_sides(pieces, _find_text_sides(page), line_height)
-    dark = _find_dark_pieces(pieces, gray)
+    dark = find_dark_pieces(pieces, gray)
     outcome, read_crop = Leftovers(), _find_crop_reader(page, router, workspace)
     if read_crop is not None:
         text_regions = [r for r in page.regions if r.type in TEXT_REGIONS and r.fallback_image is None and r.lines]
@@ -149,7 +149,7 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
         if held_pieces:
             page, pieces, free = _restore_lost_letters(page, pieces, workspace.root, line_height)
             between_sides = _find_pieces_between_sides(pieces, _find_text_sides(page), line_height)
-            dark = _find_dark_pieces(pieces, gray)
+            dark = find_dark_pieces(pieces, gray)
         page, held_pieces = _widen_boxes_over_pieces(page, pieces, free & dark, line_height)
         free[held_pieces] = False
         outcome.boxes += len(held_pieces)
@@ -192,6 +192,18 @@ def claim_leftovers(page: Page, book_height: float, router: Router, workspace: W
     return page, outcome
 
 
+def find_dark_pieces(pieces: InkPieces, gray: np.ndarray) -> np.ndarray:
+    """The pieces that are as dark as print."""
+    tone = np.bincount(pieces.labels.ravel(), gray.ravel(), len(pieces.stats)) / np.maximum(pieces.stats[:, 4], 1)
+    text = pieces.text.copy()
+    text[0] = False
+    if not text.any():
+        return np.ones(len(tone), bool)
+    paper = float(np.percentile(gray[::4, ::4], 90))
+    return paper - tone >= MIN_PRINT_DARKNESS_SHARE * (paper - float(np.average(tone[text],
+                                                                                weights=pieces.stats[text, 4])))
+
+
 @dataclass
 class _Stretch:
     """Letters of one row that no word holds, or that a crowded word took in."""
@@ -212,18 +224,6 @@ def _find_pieces_between_sides(pieces: InkPieces, sides: tuple[int, int] | None,
     return ((x >= sides[0] - TEXT_SIDE_TOLERANCE_LINE_HEIGHTS * line_height)
             & (x + w <= sides[1] + TEXT_SIDE_TOLERANCE_LINE_HEIGHTS * line_height)
             & (x > 0) & (y > 0) & (x + w < width) & (y + h < height))
-
-
-def _find_dark_pieces(pieces: InkPieces, gray: np.ndarray) -> np.ndarray:
-    """The pieces that are as dark as print."""
-    tone = np.bincount(pieces.labels.ravel(), gray.ravel(), len(pieces.stats)) / np.maximum(pieces.stats[:, 4], 1)
-    text = pieces.text.copy()
-    text[0] = False
-    if not text.any():
-        return np.ones(len(tone), bool)
-    paper = float(np.percentile(gray[::4, ::4], 90))
-    return paper - tone >= MIN_PRINT_DARKNESS_SHARE * (paper - float(np.average(tone[text],
-                                                                                weights=pieces.stats[text, 4])))
 
 
 def _find_crop_reader(page: Page, router: Router, workspace: Workspace) -> CropReader | None:

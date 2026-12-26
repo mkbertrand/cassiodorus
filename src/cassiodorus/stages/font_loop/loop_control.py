@@ -142,6 +142,8 @@ class FontLoopParts:
     # built once, after the last pass: a book's fonts take minutes
     letter_readers: tuple[LetterReader, ...] = ()  # run once, before the last fonts are built
     words: WordChecker | None = None  # run once, on the last fonts
+    garbled: Callable[[Book, list[Font], Workspace], int] | None = None  # makes pictures of lines whose text, set in the
+    # last fonts, is not what is printed there; returns how many
     places: Callable[[Book, list[Font], Workspace], Placement] | None = None  # moves letters to their ink, in the last
     # fonts
     initials: Callable[[Book, Workspace], int] | None = None  # sets the book's drop caps in fonts of their own
@@ -170,6 +172,7 @@ class LoopReport:
     stopped_because: str = ""
     letters_learned: int = 0  # by the readers of letters that were not known, after the last pass
     words_changed: int = 0  # by the word check, after that
+    garbled_lines: int = 0  # that became pictures, after that
     placement: Placement = field(default_factory=Placement)  # the move to their ink, after that
 
 
@@ -246,6 +249,8 @@ def run_font_loop(book: Book, workspace: Workspace, parts: FontLoopParts, max_it
         fonts = build_fonts(labels.styles, len(report.passes))
     if parts.words is not None:
         report.words_changed = parts.words.check(book, fonts, workspace)
+    if parts.garbled is not None:
+        report.garbled_lines = parts.garbled(book, fonts, workspace)
     if parts.places is not None:
         report.placement = parts.places(book, fonts, workspace)
     log.info("font loop: stopped after %d passes, %.1f s (%s)", len(report.passes), time.monotonic() - loop_began,

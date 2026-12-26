@@ -262,13 +262,15 @@ def build_font_loop_parts(has_corrector: bool = True, has_fonts: bool = False, w
     """Stage 6 parts for one book run: shape clusters; the neighbour corrector when `has_corrector`; when
     `has_fonts`, roman, italic and bold styles told from the words' pixels (font_loop/text_styles.py) and fonts
     traced from the clusters (font_loop/font_builder.py), and, when `has_word_check`, doubtful words held against the
-    scan in them (font_loop/word_check.py) and the letters moved to their ink (font_loop/line_placing.py); else one
+    scan in them (font_loop/word_check.py), garbled lines made pictures (font_loop/garbled_lines.py) and the letters
+    moved to their ink (font_loop/line_placing.py); else one
     style and placeholder fonts. When `has_initials`, the drop caps get fonts of their own (font_loop/initial_fonts.py).
     With a `redrawing_model` the letters of blurry type are drawn anew (font_loop/letter_redrawing.py).
     `workers` pages or batches of glyphs are worked on at once."""
     from .font_builder import TracedFonts
     from .initial_fonts import build_initial_fonts
     from .accent_marks import MarkReader
+    from .garbled_lines import replace_garbled_lines
     from .line_placing import place_letters
     from .text_styles import SlantStyles
     from .versicles import VersicleReader
@@ -284,6 +286,8 @@ def build_font_loop_parts(has_corrector: bool = True, has_fonts: bool = False, w
                                            VersicleReader(clusterer.letters, _set_letter, workers))
                          if has_corrector else (),
                            words=FontWordChecker(workers) if has_fonts and has_word_check else None,
+                           garbled=(functools.partial(replace_garbled_lines, workers=workers)
+                                    if has_fonts and has_word_check else None),
                            places=functools.partial(place_letters, workers=workers) if has_fonts else None,
                            initials=functools.partial(build_initial_fonts, workers=workers) if has_initials else None,
                            programs=("potrace",) if has_fonts or has_initials else ())

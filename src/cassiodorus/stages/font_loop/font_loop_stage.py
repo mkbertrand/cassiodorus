@@ -57,6 +57,7 @@ def rebuild_fonts(book: Book, environment: RunEnvironment) -> Book:
                                        "corrections": getattr(parts.corrector, "changes", []),
                                        "letters_learned": report.letters_learned,
                                        "words": getattr(parts.words, "changes", []),
+                                       "garbled_lines": report.garbled_lines,
                                        "words_moved": report.placement.moved,
                                        "words_doubted": report.placement.doubted},
                                       indent=1, ensure_ascii=False))
