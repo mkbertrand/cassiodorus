@@ -59,6 +59,53 @@ class FindStavesTest(unittest.TestCase):
         self.assertEqual([s.lines for s in found], [4, 4])
         self.assertEqual(int(remove_staves(ink, found, 0).sum()), 0)
 
+    def test_a_line_worn_further_counts_beside_a_staff_like_it(self):
+        def draw_worn_staff(ink: np.ndarray, x0: int, x1: int) -> None:
+            """The last line has ink on a quarter of its length, and the notes above it as much as that."""
+            staff(ink, x0, x1, 400, notes=0)
+            for x in range(x0, x1, 40):
+                ink[400 + 3 * STEP - 3:400 + 3 * STEP + 4, x:x + 30] = 0
+            for x in range(x0 + 40, x1 - 40, 45):
+                ink[400 + 5 * STEP // 2 - 9:400 + 5 * STEP // 2 + 10, x:x + 20] = 1
+
+        ink = blank()
+        draw_worn_staff(ink, 200, 1000)
+        self.assertEqual(find_staves(ink), [])
+        staff(ink, 200, 1000, 800)
+        self.assertEqual([s.lines for s in find_staves(ink)], [4, 4])
+        ink = blank()
+        draw_worn_staff(ink, 200, 1000)
+        staff(ink, 1100, 1700, 800)  # it stands in another column
+        self.assertEqual([s.box.y > 600 for s in find_staves(ink)], [True])
+
+    def test_dense_notes_count_beside_a_staff_like_it(self):
+        for notes, count in ((28, 2), (34, 1)):  # more would be a picture
+            ink = blank()
+            staff(ink, 200, 1000, 400, notes=notes)
+            self.assertEqual(find_staves(ink), [])
+            staff(ink, 200, 1000, 800)
+            self.assertEqual([s.lines for s in find_staves(ink)], [4] * count)
+
+    def test_the_feet_of_notes_are_no_line(self):
+        ink = blank()
+        staff(ink, 200, 1000, 800)
+        staff(ink, 200, 1000, 400, lines=3, notes=0)
+        for x in range(240, 960, 45):
+            ink[400 + 3 * STEP - 20:400 + 3 * STEP, x:x + 20] = 1
+        self.assertEqual([s.box.y > 600 for s in find_staves(ink)], [True])
+
+    def test_a_row_of_text_below_is_no_line_of_a_worn_staff(self):
+        ink = blank()
+        staff(ink, 200, 1000, 800)
+        staff(ink, 200, 1000, 400, notes=28)
+        for x in range(200, 1000, 40):  # its first line is worn too, but less than the letters' feet are apart
+            ink[400 - 3:400 + 4, x:x + 12] = 0
+        for x in range(200, 1000, 12):  # small letters, their feet as far below as another line
+            ink[400 + 4 * STEP - 12:400 + 4 * STEP, x:x + 2] = ink[400 + 4 * STEP - 1:400 + 4 * STEP + 1, x:x + 5] = 1
+        found = find_staves(ink)
+        self.assertEqual([s.lines for s in found], [4, 4])
+        self.assertTrue(found[0].box.y <= 400 and found[0].box.bottom < 400 + 4 * STEP - 10, found[0].box)
+
     def test_a_drop_cap_under_the_clef_stays_whole(self):
         """The clef's stem runs down into the initial, and the last line of the staff through it."""
         ink = blank()
