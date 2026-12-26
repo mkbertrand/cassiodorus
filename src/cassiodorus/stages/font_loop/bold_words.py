@@ -13,6 +13,8 @@ How heavy bold is differs: 1.7 times the text's weight in one book, 1.24 times i
 fixed limit of 1.4 missed. So the limit follows the book's own spread, and since single words of plain text are that
 heavy by chance, bold is a stretch of words with some letters in it. Pages differ too: the Missale's rubrics are in a
 small type printed so unevenly that single words stick out of many pages. There a word has to stand out from its page.
+Notes in the margin are in a smaller type too, but have few words on a page, and those around them are the text's. So
+they are judged by themselves, over the whole book.
 Where a book has enough bold words, their weight is known. Then words beside a bold stretch and whole lines are bold too
 when they are nearer to it than to the text's.
 
@@ -26,7 +28,7 @@ from __future__ import annotations
 
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from itertools import groupby
 
 import numpy as np
@@ -60,10 +62,10 @@ QUARTILES_TO_SPREAD_RATIO = 1.35  # between the quartiles of a normal distributi
 
 
 def find_bold_words(lines_by_page: list[list[Line]], weights: dict[int, float], strokes: dict[int, float],
-                    size_by_word: dict[int, int], min_support: int) -> set[int]:
+                    size_by_word: dict[int, int], min_support: int, margin_notes: Iterable[Line] = ()) -> set[int]:
     """The bold words of a book, by id(). weights: stroke width over x-height, of the words long enough to be measured;
     strokes: their stroke width in pixels; size_by_word: each word's size of type; min_support: words that any style
-    needs."""
+    needs; margin_notes: the lines that are notes in the margin."""
     if not weights:
         return set()
     relative_strokes = _compare_with_usual(lines_by_page, strokes, size_by_word)
@@ -71,7 +73,7 @@ def find_bold_words(lines_by_page: list[list[Line]], weights: dict[int, float], 
                         in _compare_with_usual(lines_by_page, weights, size_by_word).items()}
     relative_weights = _compare_with_neighbors(lines_by_page, _compare_with_letters(lines_by_page, relative_weights))
     spread = _measure_spread(np.array(list(relative_weights.values())))
-    relative_weights = _even_pages(lines_by_page, relative_weights, spread)
+    relative_weights = _even_notes(margin_notes, _even_pages(lines_by_page, relative_weights, spread), spread)
     min_weight = min(max(1 + MIN_BOLD_SPREADS * spread, MIN_MAX_BOLD_WEIGHT_RATIO[0]), MIN_MAX_BOLD_WEIGHT_RATIO[1])
     lines = [line for lines in lines_by_page for line in lines]
     bold_words = {id(word) for line in lines for stretch in _find_heavy_stretches(line, relative_weights, min_weight)
@@ -207,6 +209,18 @@ def _even_pages(lines_by_page: list[list[Line]], relative_weights: dict[int, flo
         evened.update((word_id, 1 + share * (relative_weights[word_id] - 1)) for word_id in word_ids
                       if relative_weights[word_id] > 1)
     return evened
+
+
+def _even_notes(margin_notes: Iterable[Line], relative_weights: dict[int, float], spread: float) -> dict[int, float]:
+    """The weights, with those of the notes in the margin against their own usual one, and nearer to it when they are
+    more uneven than the book, so that one limit serves both."""
+    word_ids = [id(word) for line in margin_notes for word in line.words if id(word) in relative_weights]
+    if len(word_ids) < MIN_WORDS_FOR_USUAL_WEIGHT:
+        return relative_weights
+    note_weights = np.array([relative_weights[word_id] for word_id in word_ids])
+    note_weights /= np.median(note_weights)
+    share = min(spread / max(_measure_spread(note_weights), 1e-6), 1.0)
+    return relative_weights | dict(zip(word_ids, (1 + share * (note_weights - 1)).tolist()))
 
 
 def _find_heavy_stretches(line: Line, relative_weights: dict[int, float], min_weight: float) -> Iterator[list[Word]]:

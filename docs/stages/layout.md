@@ -38,6 +38,10 @@ lines, baselines and text in one pass. This is done around it:
   up to a rule between columns made it read straight across both. A staff is a set of level lines, one usual distance
   apart, that run the width of a column; worn lines are followed over their gaps, and one too faint to be found counts
   when its place between the others has some ink. Text rows and frames are told apart by what stands on the lines.
+  Where a page has staves, another like them is found with less: its lines may be worn to a fifth of their length, not
+  counting where notes stand, and notes may fill 0.8 of it instead of 0.6. It must have as many lines as the others, as
+  far apart, and begin and end where one of them does. (In the 1852 Missale that adds 5 staves on 4 pages to the 912;
+  their notes had been read as "ES" and "TTA".)
   Tesseract gets the page and its columns with the staves painted over; the words under the notes stay, and so does a
   drop cap that the clef's stem runs into. In stage 4 each
   staff is kept as a picture in a region of its own: chant (4 lines or fewer) or music. On the 60 test pages of the

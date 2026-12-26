@@ -29,7 +29,9 @@ the line. So, after the decoration is out of the text:
 - it goes by the middle of a line's box. A word that Tesseract misread may have a box that reaches into the next row, and
   the second reader then read that row: of the Missale's lines with boxes over 2¼ times the usual height, one in eight
   was turned down as another line and kept Tesseract's guess ("Beátus qui ASI super"). So such words do not count for
-  the height of the box it is given;
+  the height of the box it is given. Where all of a line's words are more than 1.6 rows tall ("aiem" for "et
+  generatiónem."), the box is the row that the words of the lines above and below leave free. The good reading is put
+  on the ink of that row, also under words that reach over two;
 - in Fraktur its "=" after a letter is the hyphen, which is printed as two strokes;
 - its letters are fitted to Tesseract's: the same letter keeps its box, letters read for others share theirs, and a
   letter Tesseract lost gets the free space beside its neighbours, or a share of theirs. Stage 6 cuts letters anew from

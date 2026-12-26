@@ -23,7 +23,7 @@ import difflib
 import logging
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Protocol
@@ -52,7 +52,7 @@ from cassiodorus.shared.text.writing_systems import split_graphemes
 from .isolated_unread import is_unread, select_lines_to_ask, fill_unread_block
 from cassiodorus.stages.first_read.script_boundaries import label_from_text
 from .unread_ink import LooseInk, find_loose_ink, is_decoration
-from .misread_lines import reread_line
+from .misread_lines import MAX_ROW_HEIGHT_LINE_HEIGHTS, cut_to_row, find_own_row, reread_line
 
 log = logging.getLogger(__name__)
 MIN_COMMON_LETTER_SHARE = 0.7  # share of letters the two readings have in common for the second to be taken
@@ -285,7 +285,11 @@ def _read_page(page: Page, reader, languages: list[str], workspace: Workspace, t
     asked_lines = [ln for asked in unread_lines.values() for ln in asked]
     if not lines and not asked_lines:
         return page, 0, 0, 0
-    rows = [_fit_box_to_row(line, line_height) for line in lines]
+
+    def list_other_boxes(line: Line) -> list[Box]:
+        return [w.box for other in lines if other is not line for w in other.words]
+
+    rows = [_fit_box_to_row(line, list_other_boxes, line_height) for line in lines]
     raw_readings = reader.read_lines(page, rows + asked_lines, languages, workspace, threads)
 
     fraktur_ids = {ln.id for r in regions if r.script == "Latf" for ln in r.lines}
@@ -322,7 +326,7 @@ def _read_page(page: Page, reader, languages: list[str], workspace: Workspace, t
         if loose is None:
             return None
         other_texts = [t for o in lines_around if o is not line for t in (o.text, raw_readings.get(o.id, ("",))[0])]
-        return reread_line(line, *whole_texts[line.id], other_texts, loose, line_height)
+        return reread_line(line, *whole_texts[line.id], other_texts, loose, line_height, list_other_boxes(line))
 
     changed_count = other_count = 0
     text_region_ids = {id(r) for r in regions}
@@ -353,12 +357,16 @@ def _read_page(page: Page, reader, languages: list[str], workspace: Workspace, t
     return replace(page, regions=new_regions), len(lines), changed_count, other_count
 
 
-def _fit_box_to_row(line: Line, line_height: float) -> Line:
+def _fit_box_to_row(line: Line, list_other_boxes: Callable[[Line], list[Box]], line_height: float) -> Line:
     """The line as the second reader is shown it: its box is as high as its words, but for those whose boxes reach into
-    the next row. That reader goes by the middle of the box, and would read the row below."""
+    the next row. That reader goes by the middle of the box, and would read the row below. Where all of them do, it is
+    what the words of the other lines leave free."""
     heights = [w.box.h for w in line.words for c in w.text if c.isalnum()]
     if not heights:
         return line
+    if min(heights) > MAX_ROW_HEIGHT_LINE_HEIGHTS * line_height > 0:
+        row = find_own_row(line, list_other_boxes(line), line_height)
+        return replace(line, box=cut_to_row(line.box, row)) if row else line
     max_height = MAX_WORD_HEIGHT_IN_ROW * max(line_height, float(np.median(heights)))
     boxes = [w.box for w in line.words if w.box.h <= max_height]
     if len(boxes) == len(line.words) or not any(c.isalnum() for w in line.words if w.box.h <= max_height

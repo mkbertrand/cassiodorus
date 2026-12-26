@@ -36,8 +36,8 @@ class Print:
         self.pages[-1].append(line)
         return line
 
-    def find(self, min_support: int = 20) -> set[int]:
-        return find_bold_words(self.pages, self.weights, self.strokes, self.sizes, min_support)
+    def find(self, min_support: int = 20, margin_notes: list[Line] = ()) -> set[int]:
+        return find_bold_words(self.pages, self.weights, self.strokes, self.sizes, min_support, margin_notes)
 
 
 def _get_ids(*lines: Line) -> set[int]:
@@ -179,6 +179,36 @@ class BoldWordsTest(unittest.TestCase):
         titles, names = ({id(line.words[idx]) for line in lines for idx in part} for part in ((0, 1, 2), (3, 4, 5)))
         self.assertGreater(len(found & titles), 0.95 * len(titles))
         self.assertFalse(found & names)
+
+    def test_notes_in_the_margin_are_judged_by_themselves(self):
+        book, notes = Print(), []
+        for _ in range(6):
+            book.add_plain_page(line_count=20)
+            for word_weights in book.random.normal(1.05, 0.1, (4, 3)):
+                notes.append(book.add_line("vyrovnání poměrech Badeniho", 0.17 * word_weights))
+            book.add_plain_page(line_count=20)
+        heading = book.add_line("Ad Vesperas", 0.17 * 1.3)
+        heavy_words = book.find() - _get_ids(heading)
+        self.assertGreaterEqual(len(heavy_words), 3)  # beside the text's words they seem to be bold
+        self.assertEqual(book.find(margin_notes=notes), _get_ids(heading))
+        bold_note = notes[5]
+        for word in bold_note.words:
+            book.weights[id(word)], book.strokes[id(word)] = 0.17 * 1.8, 0.17 * 1.8 * 20
+        self.assertEqual(book.find(margin_notes=notes), _get_ids(heading, bold_note))
+        few_notes = notes[:9]  # they do not tell what is usual among them
+        self.assertEqual(book.find(margin_notes=few_notes), heavy_words | _get_ids(heading, bold_note))
+
+    def test_even_notes_in_the_margin_have_the_books_limit(self):
+        book, notes = Print(), []
+        for _ in range(6):
+            book.add_plain_page()
+            notes += [book.add_line("vyrovnání poměrech Badeniho", 0.17 * w)
+                      for w in book.random.normal(0.9, 0.02, (2, 3))]
+        note = notes[5]
+        for weight, bold_notes in ((1.16, [note]), (1.04, [])):  # 1.29 and 1.16 times what the notes usually weigh
+            for word in note.words:
+                book.weights[id(word)], book.strokes[id(word)] = 0.17 * weight, 0.17 * weight * 20
+            self.assertEqual(book.find(margin_notes=notes), _get_ids(*bold_notes), weight)
 
     def test_nothing_measured(self):
         self.assertEqual(find_bold_words([[]], {}, {}, {}, 20), set())

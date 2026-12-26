@@ -11,7 +11,7 @@ import numpy as np
 
 from cassiodorus.shared.model import Book, Box, Glyph, Line, Page, PageImages, Region, RegionType, Word
 from cassiodorus.shared.text.lexicon import fold_word
-from cassiodorus.stages.complete_read.initial_letters import (_has_capital_after_caps, _letter_design,
+from cassiodorus.stages.complete_read.initial_letters import (_letter_design, _tell_capital_habit_by_page,
                                                               assign_cap_letters, choose_cap_letter,
                                                               choose_design_letter, find_designs)
 from cassiodorus.stages.special_blocks.find_initials import Cap, make_cap_picture
@@ -276,19 +276,40 @@ class BookTest(unittest.TestCase):
         beside = {(7, f"l{i}"): Box(100, 100 * i, 80, 90) for i in range(4)}
         for first_words, expected in (([("Ræsta", 12), ("Reces", 27), ("Regem", 26)], True),
                                       ([("Regem", 12), ("Rogo", 13), ("eus", 14)], False)):
-            self.assertEqual(_has_capital_after_caps(build_book(first_words), beside, widths), expected)
+            self.assertEqual(_tell_capital_habit_by_page(build_book(first_words), beside, widths), {7: expected})
         other_words = [*[("Rogo", 27)] * 5, *[("preces", 14), ("fratres", 14), ("deus", 14)] * 9]
         caps = [Cap(7, Box(100, 100 * i, 80, 90), f"l{i}", (), 2.2, make_cap_picture(
-            _print(shape, np.random.default_rng(3)))) for i, shape in enumerate("PFD")]
+            _print(shape, np.random.default_rng(3)))) for i, shape in enumerate("PFDP")]
         for r_width, capital_x in ((12, 200), (2, 200), (20, 165)):  # narrow, without ink, in the cap's box
-            book = build_book([("Reces", r_width), ("Ratres", 27), ("Eus", 26), *other_words])
+            book = build_book([("Reces", r_width), ("Ratres", 27), ("Eus", 26), ("Rivet", 12), *other_words])
             first_line = build_book([("Reces", r_width)], capital_x).pages[0].regions[0].lines[0]
             region = book.pages[0].regions[0]
             book = replace(book, pages=[replace(book.pages[0], regions=[replace(region, lines=[first_line,
                                                                                                *region.lines[1:]])])])
-            lines = assign_cap_letters(book, caps, [])[0].pages[0].regions[0].lines[:3]
+            lines = assign_cap_letters(book, caps, [])[0].pages[0].regions[0].lines[:4]
             self.assertEqual([(ln.initial, ln.words[0].text) for ln in lines],
-                             [("P", "Reces"), ("F", "Ratres"), ("D", "Eus")])
+                             [("P", "Reces"), ("F", "Ratres"), ("D", "Eus"), ("P", "Rivet")])  # printed only here
+
+    def test_larger_type_has_its_own_habit_after_a_cap(self):
+        """A missal sets "DEus" in its text and "Quam" in its Canon."""
+        def build_page(page_idx: int, height: int, first_words: list[str]) -> Page:
+            lines = [Line(f"l{i}", Box(200, 100 * i, 90, height), [Word(text, Box(200, 100 * i, 90, height))])
+                     for i, text in enumerate(first_words)]
+            region = Region("r", RegionType.TEXT, Box(0, 0, 800, 1200), lines=lines)
+            return Page(page_idx, 800, 1200, 300.0, PageImages("", "", ""), regions=[region])
+
+        def tell_habits(large_height: int, large_type_words: list[str]) -> dict[int, bool]:
+            pages = [build_page(k, 30, ["Eus"] * 12) for k in range(3)] + [
+                build_page(3, large_height, large_type_words)]
+            caps = {(p.index, line.id): Box(100, line.box.y, 80, 90) for p in pages for line in p.regions[0].lines
+                    if p.index}
+            return _tell_capital_habit_by_page(Book("b", "b", "b", pages=pages), caps, {})
+
+        small_after_caps = ["uam", "ui", "nde", "upra", "er", "obis", "ime", "Emento", "onem", "ater"]
+        self.assertEqual(tell_habits(40, small_after_caps), {1: True, 2: True, 3: False})
+        self.assertEqual(tell_habits(34, small_after_caps), {1: True, 2: True, 3: True})  # not much larger
+        self.assertEqual(tell_habits(40, [*small_after_caps[:4], *["1."] * 8]),
+                         {1: True, 2: True, 3: True})  # too few words to tell
 
     def test_different_letters_in_frames_alike_get_their_own(self):
         """A design of ornate initials holds E, F and P; one misread word, however often it comes, does not make one."""

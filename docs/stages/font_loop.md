@@ -6,7 +6,8 @@
   neighbour corrector (`stages/font_loop/glyph_clusters.py`, below).
 - `font_loop.fonts` (on by default; `--set font_loop.fonts=0` turns it off): the font builder
   (`stages/font_loop/font_builder.py`, [font_builder.md](font_builder.md)). It builds one font per style and stage 9 sets the text in them. The finished fonts then check the doubtful words
-  (`stages/font_loop/word_check.py`, below; `--set font_loop.check=0` leaves that out).
+  (`stages/font_loop/word_check.py`, below), and lines whose text is not what is printed there become pictures
+  (`stages/font_loop/garbled_lines.py`, below); `--set font_loop.check=0` leaves both out.
 - `font_loop.redrawing` (off by default): a model file under `models/letters/` with which the font builder draws the
   letters of blurry fonts anew ([font_builder.md](font_builder.md), step 3).
 
@@ -26,7 +27,10 @@ outline. What counts is how far it is above the usual width for the word's size 
 share of the x-height, whichever is less. (Small type has thick strokes for its height: with the share alone, 110 words
 of a dev book's running heads and verses and 117 of another's captions were bold.) Then a word is compared with what its
 letters usually weigh and with the 40 plain words around it. That leaves the words of plain text spreading by 3 to 5%
-instead of 4 to 7%.
+instead of 4 to 7%. Notes in the margin are in smaller type of their own, and the words around them are the text's. So
+from 30 words on they are judged by themselves, over the whole book: against their own usual weight, and by their own
+spread where that is wider than the book's. (In 14 pages of a Czech history of 1914, 42 of 363 words of the notes were
+bold, and 3 are now; none is in the scan.)
 
 How heavy bold is differs: 1.7 times the text's weight in one dev book, 1.24 times in a breviary of 1888, whose headings
 ("Ad Sextam.") a fixed limit of 1.4 missed. So a bold word is 5 of the book's own spreads heavier than usual, and 4 of its
@@ -291,3 +295,24 @@ What the numbers behind it say (dev books, words judged against the gold):
   and confidence did no better than these limits on books left out of the fit.
 
 Changes are listed in the stage's `loop.json`, under `words`.
+
+## Garbled lines (`stages/font_loop/garbled_lines.py`, on with the word check)
+
+A reader makes letters of whatever stands in a line's place: "os GERN" of a small ornament under a heading, "V1-" of
+√(1 − β²). Such a line becomes a picture of its print, by three signs:
+
+1. No word of it was read well: the readers' confidence is below 0.5 in each. A line after an initial and the entries of
+   tables are left alone.
+2. Its words, drawn in the book's fonts as the word check draws them, miss the scan by half of its ink or more, or are
+   far too wide or narrow for it. Of the words that were read with certainty, 95% miss by less than 0.19.
+3. These words have half of the width of those that can be drawn, or more.
+
+The line goes out of the text, and its ink into a transparent layer over the page, `pNNNN-garbled`, as the print that
+stage 5 could not read does. The layer has the ink in the line's box that no other word and no image holds, so letters
+of the lines above and below are not printed twice. Ink much paler than the letters is a stain and stays away; so do
+specks where the line has nothing larger. `loop.json` has the count as `garbled_lines`.
+
+In 64 training books, 57 lines without a well-read word can be measured, and 22 are garbled by these signs: formulas,
+shelf marks written by hand, Chinese characters, stains, half-printed page numbers. All 22 are misread. Of the others,
+"Nguyễn-văn-Sỏi," in small type misses by 0.05 and is right. A line whose words cannot be drawn, for want of a letter in
+the font or of print to compare, keeps its text.

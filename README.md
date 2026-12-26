@@ -6,7 +6,7 @@ not losing any of the visual integrity of a well-designed typeset.
 
 Status: first working pipeline. All ten stages run with real tools (Poppler, DjVuLibre, OpenCV, Tesseract, fête,
 potrace, fontTools), and the text is scored against gold transcriptions with `cassiodorus bench`. On the dev books the
-adjusted character error rate is 0.65%, on 18 newer and harder books kept to confirm changes 4.8% (December 2026).
+adjusted character error rate is 0.64%, on 18 newer and harder books kept to confirm changes 4.7% (December 2026).
 Stage 6 corrects misread letters by glyph shape by default (`--set glyphs=0` turns
 it off), rebuilds the book's typefaces and holds doubtful words, set in those fonts, against the scan
 (`--set font_loop.fonts=0` turns both off, for quicker runs with the text in FreeSerif). Stage 4 takes printed
@@ -77,7 +77,7 @@ uv run cassiodorus bench --name RUN [--split dev] [--strata de-fraktur,en] [--bo
     #   target_letter=PX (upscale small print), tessdata=DIR (other Tesseract models),
     #   tesseract_models=script|lang|lang+script, engine=kraken, glyphs=0 (no glyph corrector),
     #   font_loop.fonts=0 (neither rebuilt typefaces nor the check of doubtful words in them),
-    #   font_loop.check=0 (without the word check),
+    #   font_loop.check=0 (without the word check and the pictures of garbled lines),
     #   font_loop.redrawing=FILE (a model under models/letters/ that draws blurry letters anew)
 uv run cassiodorus lines --out corpus/lines/NAME [--pages 40]
     # training lines (crop + gold text) from train-split DTA and Wikisource books, aligned to the OCR lines
@@ -216,7 +216,7 @@ the dev split and score the test split only at checkpoints.
 | `src/cassiodorus/stages/first_read/` | Stage 3: the router, script boundaries (first estimate from text, look-alike letters, re-reading words in a new script), blocks read with doubt, specks read as letters |
 | `src/cassiodorus/stages/special_blocks/` | Stage 4: printed decoration and rules, drop caps, pictures, staves of music, tables |
 | `src/cassiodorus/stages/complete_read/` | Stage 5: the second reading, words read twice, unreadable pages, print that nothing holds, daggers, the drop caps' letters |
-| `src/cassiodorus/stages/font_loop/` | Stage 6: font-loop control flow (each pass re-decides word styles and scripts, refines glyph clusters, rebuilds fonts), the glyph clusterer and corrector (`glyph_clusters.py`), the font builder (`font_builder.py` over `average_shapes.py`, `letter_outlines.py`, `font_file.py`), the word check (`word_check.py`), the move of every line to its ink (`line_placing.py`) and signs told by their shape (`accent_marks.py`, `versicles.py`) |
+| `src/cassiodorus/stages/font_loop/` | Stage 6: font-loop control flow (each pass re-decides word styles and scripts, refines glyph clusters, rebuilds fonts), the glyph clusterer and corrector (`glyph_clusters.py`), the font builder (`font_builder.py` over `average_shapes.py`, `letter_outlines.py`, `font_file.py`), the word check (`word_check.py`), the lines whose text is not what is printed there (`garbled_lines.py`), the move of every line to its ink (`line_placing.py`) and signs told by their shape (`accent_marks.py`, `versicles.py`) |
 | `src/cassiodorus/stages/structure/` | Stage 7 rules: reading order (torn lines, columns that go on past a figure, side notes) and page furniture. A short line set off above the text, near where the book's pages usually begin, is a page number, or a running header when it carries a page number (at an end, or between dictionary guide words) or is in capitals; margin numbers are line numbers |
 | `src/cassiodorus/stages/assets/` | Stage 8: crops of figures and of regions kept as images |
 | `src/cassiodorus/stages/emit/` | Stage 9: ALTO 4, page-for-page LuaLaTeX: text as justified boxes of plain text (`latex_blocks.py`), its tables, and the fonts fitted to it (`latex_fonts.py`), the tables as CSV, the check that no ink is missing, quality report |

@@ -179,6 +179,9 @@ letter's ink when they are no wider than the next letter usually is and half the
 drop cap's own. All this holds only where the printer set a small letter after a cap: where a capital follows ("PRæsta"),
 a single one is the line's own, which touched the cap. In the 1888 Breviary some 750 initials had been printed
 twice so, on hundreds of pages.
+What the printer set after a cap is told from the whole book, but for pages in larger type (lines at least 1.25 times as
+high) from those alone, when they have 5 such words or more. The 1852 Missale sets "DEus" in its text and "Quam" in the
+large type of its Canon, where 10 initials had been printed twice or misread ("Derceptio" for "Perceptio").
 It may read the cap as a word by itself, too: an ornate one as "¶", a small one as its letter ("S I quis"). A sign or
 the cap's own letter that stands in the cap's box before the line's first word is left out; the capital that touches a cap
 ("I" + "N illo") is another letter, and stays.
