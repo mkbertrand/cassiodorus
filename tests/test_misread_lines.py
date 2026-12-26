@@ -79,6 +79,35 @@ class MisreadTest(unittest.TestCase):
         got = self.read(line, "4 5 6 7 8 9", ink)
         self.assertEqual([(w.text, w.box.x) for w in got.words], list(zip("456789", places)))
 
+    def read_beside(self, line: Line, text: str, ink: np.ndarray, *other_boxes: Box) -> Line | None:
+        loose = LooseInk(ink, [w.box for w in line.words] + list(other_boxes))
+        return reread_line(line, text, [0.98] * len(text), (), loose, LH, other_boxes)
+
+    def test_words_over_two_rows_are_cut_to_the_lines_own(self):
+        ink = _printed(("generationem", 100))
+        ink[145:172] = np.roll(ink, 40, axis=0)[145:172]  # the row below has print too
+        line = Line("l", Box(100, 104, 190, 72), [Word("aiem", Box(100, 104, 190, 72), 0.3)])
+        got = self.read_beside(line, "generationem", ink, Box(130, 143, 200, 32))
+        self.assertEqual([(w.text, w.box.x, w.box.right) for w in got.words], [("generationem", 100, 290)])
+        self.assertTrue(got.box.bottom <= 143 and got.words[0].box.bottom <= 143, got.box)
+        got = self.read_beside(line, "generationem", ink, Box(130, 100, 200, 32))  # else it is the row above
+        self.assertGreaterEqual(got.box.y, 132)
+        got = self.read_beside(line, "generationem", ink, Box(130, 143, 200, 32), Box(280, 106, 50, 90))
+        self.assertIsNotNone(got)  # another word over two rows says nothing
+        self.assertIsNone(self.read_beside(line, "generationem", ink))  # which of the two rows is not known
+        self.assertIsNone(self.read_beside(line, "generationem", ink, Box(300, 143, 200, 32)))  # nor from one beside it
+        self.assertIsNone(self.read_beside(line, "generationem", ink, Box(130, 120, 200, 40)))  # there is no row left
+
+    def test_a_word_over_two_rows_beside_one_in_the_row_counts(self):
+        ink = _printed(("Cclesiae", 100), ("tuae", 250))
+        words = [Word("Pme", Box(100, 104, 126, 72), 0.2), Word("mamt", Box(250, 104, 62, 30), 0.2)]
+        line = Line("l", Box(100, 104, 212, 72), words)
+        got = self.read_beside(line, "Cclesiae tuae", ink)
+        self.assertEqual([(w.text, w.box.x, w.box.right) for w in got.words],
+                         [("Cclesiae", 100, 226), ("tuae", 250, 312)])
+        words[1] = Word(".", Box(306, 126, 6, 6), 0.9)  # a dot is no row
+        self.assertIsNone(self.read_beside(line, "Cclesiae tuae", ink))
+
 
 if __name__ == "__main__":
     unittest.main()

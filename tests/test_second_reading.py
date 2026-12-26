@@ -379,6 +379,25 @@ class ReadAgainTest(unittest.TestCase):
         self.assertEqual(ask(30, 28, 36), Box(0, 100, 160, 36))  # a letter below the line is the row's
         self.assertEqual(ask(80, 78, 30), Box(0, 100, 160, 80))  # a heading
 
+    def test_a_line_whose_words_all_reach_over_two_rows_is_asked_for_and_read_in_its_own(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bilevel = np.full((500, 500), 255, np.uint8)
+            for x in range(20, 180, 16):
+                bilevel[102:128, x:x + 13] = bilevel[142:168, x:x + 13] = 0
+            cv2.imwrite(f"{folder}/bilevel.png", bilevel)
+            tall_line = Line("l0", Box(20, 100, 160, 66), [replace(_word("aiem", 20, 0.3), box=Box(20, 100, 160, 66))])
+            around = [Line(f"l{n}", Box(20, 100 + 40 * n, 160, 30), [replace(_word("quia", 20), box=Box(
+                20, 100 + 40 * n, 160, 30))]) for n in range(1, 9)]
+            region = Region("r0", RegionType.TEXT, Box(20, 100, 160, 350), [tall_line, *around], 0, script="Latn")
+            page = Page(0, 500, 500, 300.0, PageImages("m.png", bilevel="bilevel.png"), regions=[region])
+            asked: list[Line] = []
+            reader = mock.Mock(read_lines=lambda page, lines, *rest: asked.extend(lines) or {
+                "l0": ("generation", [0.99] * 10)})
+            book, _ = read_again(Book("b", "", "", pages=[page]), reader, Workspace(Path(folder)), 1)
+        self.assertEqual(asked[0].box, Box(20, 100, 160, 40))
+        line = book.pages[0].regions[0].lines[0]
+        self.assertEqual((line.text, line.box), ("generation", Box(20, 100, 160, 40)))
+
     def test_a_line_read_out_of_specks_goes(self):
         def build_line(line_id: str, text: str, letter_width: float, turned: int = 0) -> Line:
             words, x = [], 0

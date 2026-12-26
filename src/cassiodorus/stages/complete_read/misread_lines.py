@@ -4,6 +4,8 @@
 has them right, but now and then it does read the line above or below. Its text is the line's when it is sure of it,
 when all that the first one was sure of is in it, when no other line of the page says the same, and when it is about as
 long as the print. Its words are then put on the ink (isolated_unread.py), as the first reading's letters are of no use.
+Often the first reader's boxes of such a line reach over the row below ("aiem" for "et generatiónem."): they are cut to
+the line's own row.
 """
 
 from __future__ import annotations
@@ -35,15 +37,18 @@ MIN_PRINT_HEIGHT_LINE_HEIGHTS = 0.6
 
 
 def reread_line(line: Line, text: str, confidences: list[float], other_texts: Iterable[str], loose: LooseInk,
-                line_height: float) -> Line | None:
+                line_height: float, other_boxes: Iterable[Box] = ()) -> Line | None:
     """The line with the second reader's text where it is the better reading of the same print, else None. other_texts:
     what both readers say of the page's other lines; loose: the page's print, and which of it no letter of the first
-    reading holds."""
+    reading holds; other_boxes: those of the other lines' words."""
     if (not is_sure([(text, confidences)]) or sum(confidences) < MIN_MEAN_CONFIDENCE * len(confidences)
             or not _has_all_sure_words(line, text) or _is_text_of_another_line(text, other_texts)):
         return None
     letter_width = USUAL_LETTER_WIDTH_LINE_HEIGHTS * line_height
-    line_print = _find_line_print(line, estimate_line_width(text) * letter_width, loose, line_height)
+    row = find_own_row(line, other_boxes, line_height)
+    if row is None:
+        return None
+    line_print = _find_line_print(line, row, estimate_line_width(text) * letter_width, loose, line_height)
     if line_print is None:
         return None
     print_box, line_ink, letters_in_decoration = line_print
@@ -58,17 +63,44 @@ def reread_line(line: Line, text: str, confidences: list[float], other_texts: It
     if new_line is None:
         return None
     loose.letters_in_decoration.update(letters_in_decoration)
-    return replace(new_line, box=line.box.union(find_enclosing_box([w.box for w in new_line.words])))
+    return replace(new_line, box=cut_to_row(line.box, row).union(find_enclosing_box([w.box for w in new_line.words])))
 
 
-def _find_line_print(line: Line, needed_width: float, loose: LooseInk,
-                     line_height: float) -> tuple[Box, np.ndarray, list[int]] | None:
-    """Where the line's print stands, and its ink alone: in the first reading's words, and loose ink beside them when
-    they are less wide than the text needs, or else letters that passed for decoration; and which pieces of the
-    decoration those are."""
-    boxes = [w.box for w in line.words if w.box.h <= MAX_ROW_HEIGHT_LINE_HEIGHTS * line_height]
+def find_own_row(line: Line, other_boxes: Iterable[Box], line_height: float) -> tuple[int, int] | None:
+    """The top and bottom of the row that the line's words stand in, without those that reach over two. Where all of
+    them do, it is what the words of the lines above and below (other_boxes) leave free; None when that is no row."""
+    min_height, max_height = MIN_PRINT_HEIGHT_LINE_HEIGHTS * line_height, MAX_ROW_HEIGHT_LINE_HEIGHTS * line_height
+    boxes = [w.box for w in line.words]
+    low_boxes = [b for b in boxes if b.h <= max_height]
+    if low_boxes and (len(low_boxes) == len(boxes) or max(b.h for b in low_boxes) >= min_height):  # not dots alone
+        return min(b.y for b in low_boxes), max(b.bottom for b in low_boxes)
     if not boxes:
         return None
+    whole = find_enclosing_box(boxes)
+    top, bottom = whole.y, whole.bottom
+    for other in other_boxes:
+        middle_y = other.y + other.h / 2
+        if other.h <= max_height and whole.y < middle_y < whole.bottom and any(
+                other.x < b.right and other.right > b.x for b in boxes):
+            if middle_y < whole.y + whole.h / 2:
+                top = max(top, other.bottom)
+            else:
+                bottom = min(bottom, other.y)
+    return (top, bottom) if min_height <= bottom - top <= max_height else None
+
+
+def cut_to_row(box: Box, row: tuple[int, int]) -> Box:
+    """What of the box lies in the row; all of it where none does."""
+    top, bottom = max(box.y, row[0]), min(box.bottom, row[1])
+    return Box(box.x, top, box.w, bottom - top) if bottom > top else box
+
+
+def _find_line_print(line: Line, row: tuple[int, int], needed_width: float, loose: LooseInk,
+                     line_height: float) -> tuple[Box, np.ndarray, list[int]] | None:
+    """Where the line's print stands, and its ink alone: in the first reading's words, as far as they stand in its row,
+    and loose ink beside them when they are less wide than the text needs, or else letters that passed for decoration;
+    and which pieces of the decoration those are."""
+    boxes = [cut_to_row(w.box, row) for w in line.words]
     print_box = find_enclosing_box(boxes)
     if print_box.h < MIN_PRINT_HEIGHT_LINE_HEIGHTS * line_height:  # a dot was all that was read
         print_box = print_box.union(Box(print_box.x,
